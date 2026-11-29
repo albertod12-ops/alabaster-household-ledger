@@ -48,19 +48,26 @@ function runwayLabel(months) {
 // runway and debt-free months. Locked proportions (12 px bars, 12–13 px
 // text), values printed beside the bars — the whole card fits one screen.
 function compareChart(baseRunway, scenRunway, debtKeptMonths, debtScenMonths) {
+  // The Debt-free Scenario bar is red ONLY when the scenario actually
+  // stretches the payoff (e.g. pausing the $400 extra: 16 → 59 mo). When
+  // it matches No shock (16 vs 16 mo) it stays teal — red would read as a
+  // loss that is not there.
+  const debtScenColor = debtScenMonths > debtKeptMonths ? '#b91c1c' : '#0f766e';
   const pair = (label, baseText, scenText, baseVal, scenVal, scale, baseColor, scenColor) => {
     const w = (v) => Math.max(2, Math.min(100, (v === Infinity ? scale : v) / scale * 100));
     const row = (who, text, val, color) => `<div class="cmp-row"><span class="cmp-who">${who}</span><span class="cmp-track"><span class="cmp-fill" style="width:${w(val).toFixed(0)}%;background:${color}"></span></span><span class="cmp-val">${text}</span></div>`;
     return `<div class="cmp-metric"><span class="cmp-label">${label}</span><div class="cmp-bars">${row('No shock', baseText, baseVal, baseColor)}${row('Scenario', scenText, scenVal, scenColor)}</div></div>`;
   };
-  return `<div class="compare-chart">${pair('Runway', runwayLabel(baseRunway) + ' mo', runwayLabel(scenRunway) + ' mo', baseRunway, scenRunway, 12, '#0f766e', '#b45309')}${pair('Debt-free', debtKeptMonths + ' mo', debtScenMonths + ' mo', debtKeptMonths, debtScenMonths, 60, '#0f766e', '#b91c1c')}</div>`;
+  return `<div class="compare-chart">${pair('Runway', runwayLabel(baseRunway) + ' mo', runwayLabel(scenRunway) + ' mo', baseRunway, scenRunway, 12, '#0f766e', '#b45309')}${pair('Debt-free', debtKeptMonths + ' mo', debtScenMonths + ' mo', debtKeptMonths, debtScenMonths, 60, '#0f766e', debtScenColor)}</div>`;
 }
 
 export function html() {
   const state = getState();
   const s = { ...STRESS_DEFAULTS, ...state.stress, rescue: { ...STRESS_DEFAULTS.rescue, ...(state.stress.rescue || {}) } };
   const rescue = s.rescue;
-  const result = stressWithRescue(s, state.envelopes, rescue);
+  const emergencyFund = state.funds.find((f) => f.id === 'emergency');
+  const fundMonthsLeft = Math.ceil((emergencyFund.goal - emergencyFund.saved) / emergencyFund.add);
+  const result = stressWithRescue(s, state.envelopes, rescue, state.funds);
   const runway = runwayLabel(result.months);
   const runwayClass = result.verdict === 'critical' ? 'over' : result.verdict === 'tight' ? 'warn' : 'left';
   const barWidth = result.months === Infinity ? 100 : Math.min(100, (result.months / 12) * 100);
@@ -73,7 +80,7 @@ export function html() {
   // The scenario, in numbers: base case (no shock) against the current
   // settings, and the payoff schedule with the extra payment kept vs
   // paused — the paused figure is what the rescue toggle actually buys.
-  const base = stressRunway({ incomeShock: 0, inflation: 0, oneOff: 0, rentUp: 0 }, state.envelopes);
+  const base = stressRunway({ incomeShock: 0, inflation: 0, oneOff: 0, rentUp: 0 }, state.envelopes, 0, state.funds);
   const debtKept = payoffPlan('avalanche', state.extraDebt, state.debts);
   const debtPaused = payoffPlan('avalanche', 0, state.debts);
   const debtScen = payoffPlan('avalanche', rescue.pauseExtra ? 0 : state.extraDebt, state.debts);
@@ -92,7 +99,7 @@ export function html() {
     <div class="ready-card">
       <p class="label">Emergency fund runway</p>
       <p class="ready-amount ${runwayClass}">${runway} <span class="runway-unit">months</span></p>
-      <p class="muted">Fund holds $8,400 · ${result.reserve < 0 ? 'the one-off alone exceeds it' : money(Math.max(0, result.reserve)) + ' left after the one-off'}</p>
+      <p class="muted">Fund holds ${money(emergencyFund.saved)} · ${result.reserve < 0 ? 'the one-off alone exceeds it' : money(Math.max(0, result.reserve)) + ' left after the one-off'}</p>
     </div>
   </section>
 
@@ -128,7 +135,7 @@ export function html() {
       <label class="rescue"><input type="checkbox" data-rescue="pauseExtra" ${rescue.pauseExtra ? 'checked' : ''}> Pause the $400 extra debt payment <span class="muted">— frees $400/mo, payoff stretches to 59 months</span></label>
       <label class="rescue"><input type="checkbox" data-rescue="cutDiningFun" ${rescue.cutDiningFun ? 'checked' : ''}> Cut dining ($240) and fun ($140) to the bone <span class="muted">— frees $380/mo</span></label>
       <label class="rescue"><input type="checkbox" data-rescue="pauseSinking" ${rescue.pauseSinking ? 'checked' : ''}> Pause the $360 sinking funds <span class="muted">— frees $360/mo</span></label>
-      <p class="muted">The fund is $8,400 of a $12,000 goal. At $400 a month it is full in 9 months — before the car fund needs its first dollar.</p>
+      <p class="muted">The fund is ${money(emergencyFund.saved)} of a ${money(emergencyFund.goal)} goal. At ${money(emergencyFund.add)} a month it is full in ${fundMonthsLeft} months — before the car fund needs its first dollar.</p>
     </section>
   </div>
 

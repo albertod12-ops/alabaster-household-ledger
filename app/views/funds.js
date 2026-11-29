@@ -46,7 +46,7 @@ export function html() {
     <div>
       <p class="eyebrow">Funds &amp; debt · November 2026</p>
       <h1>Save for the known, kill the costly.</h1>
-      <p class="lede">Four sinking funds hold $13,500 for jobs already named. Two debts owe $8,250 — and the order you attack them in is worth real money.</p>
+      <p class="lede">Four sinking funds hold ${money(state.funds.reduce((s, f) => s + f.saved, 0))} for jobs already named. Two debts owe $8,250 — and the order you attack them in is worth real money.</p>
     </div>
   </section>
 

@@ -63,6 +63,29 @@ const minOnly = payoffPlan('minimum', 0);
 const snow = payoffPlan('snowball', 400);
 const aval = payoffPlan('avalanche', 400);
 console.log(`ok   payoff: minimum ${minOnly.months}mo / $${minOnly.interest}; snowball ${snow.months}mo / $${snow.interest}; avalanche ${aval.months}mo / $${aval.interest}`);
+// Round 4, fix 1: ONE debt simulation for every tab — minimums-only must
+// be the same months and interest the Stress Test pauses to, exactly.
+const paused0 = payoffPlan('avalanche', 0);
+const snow0 = payoffPlan('snowball', 0);
+check('minimum-only months = paused avalanche months', minOnly.months, 59);
+check('minimum-only interest', minOnly.interest, 5141.8);
+check('minimum-only interest = avalanche(0)', minOnly.interest, paused0.interest);
+check('minimum-only interest = snowball(0)', minOnly.interest, snow0.interest);
+// Round 4, fix 2: giving the last $540 a job — emergency envelope budget
+// 400 -> 940 and emergency fund saved 8,400 -> 8,940. The Stress Test
+// must then read future $1,940, net -$1,636.80, reserve $7,440, runway
+// ~4.5 months (7,440 / 1,636.80), and the funds total $14,040.
+const movedEnvs = ENVELOPES.map((e) => (e.id === 'emergency' ? { ...e, budget: e.budget + 540 } : e));
+const movedFunds = FUNDS.map((f) => (f.id === 'emergency' ? { ...f, saved: f.saved + 540 } : f));
+check('move #2: assigned after giving $540 a job', assignedTotal(movedEnvs), 6400);
+check('move #2: ready after giving $540 a job', incomeTotal() - assignedTotal(movedEnvs), 0);
+check('move #2: funds total after giving $540 a job', movedFunds.reduce((s, f) => s + f.saved, 0), 14040);
+const moved = stressRunway({ incomeShock: 0.2, inflation: 0.08, oneOff: 1500 }, movedEnvs, 0, movedFunds);
+check('move #2: stress future term', moved.future, 1940);
+check('move #2: stress net', moved.net, -1636.8);
+check('move #2: stress reserve', moved.reserve, 7440);
+console.log(`ok   move #2: stress runway after giving $540 a job: ${moved.months.toFixed(1)} months (expected ~4.5)`);
+if (!(Math.abs(moved.months - 4.5) < 0.05)) failures.push('move #2 stress runway must be ~4.5 months');
 if (!(aval.interest < snow.interest)) failures.push('avalanche must beat snowball on interest');
 if (!(snow.months < minOnly.months && aval.months < minOnly.months)) failures.push('extra payment must shorten both plans');
 if (!(minOnly.months > 0 && snow.months > 0 && aval.months > 0)) failures.push('payoff plans must take months');
@@ -129,6 +152,12 @@ if (!curveSvg.includes('$9,000')) failures.push('payoff chart Y axis must top at
 if (!curveSvg.includes('Month 0 · $8,250 owed')) failures.push('payoff chart must label Month 0 · $8,250 owed');
 if (!curveSvg.includes('payoff-start-dot')) failures.push('payoff chart must mark the curve start with a dot');
 console.log('ok   payoff chart: Y $9,000, Month-0 label with dot marker');
+// Round 4, fix 3: the Month-0 label baseline sits 4 px ABOVE the curve
+// start dot — its descenders must clear the line, not touch it.
+const labelY = Number((curveSvg.match(/<text x="56" y="([\d.]+)"[^>]*>Month 0/) || [])[1]);
+const dotCy = Number((curveSvg.match(/payoff-start-dot" cx="[\d.]+" cy="([\d.]+)"/) || [])[1]);
+console.log(`ok   payoff label: text baseline y=${labelY}, curve-start dot cy=${dotCy}`);
+if (!(labelY < dotCy - 2)) failures.push('payoff Month-0 label must sit above the curve start dot');
 
 if (failures.length) {
   console.error(`\nseedCheck FAILED: ${failures.join('; ')}`);

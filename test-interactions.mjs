@@ -173,17 +173,31 @@ text = await bodyText();
 note(text.includes('$540'), 'reset demo restores $540 Ready to Assign');
 note(await evaluate(`document.querySelector('[data-envelope="groceries"]').value`) === '720', 'reset demo restores Groceries budget 720');
 
-// Round 3, item 3c: Move #2 is a concrete pay-now action, not a statement.
-note(text.includes('Pay the $1,850 rent now'), 'move #2: text states the action — "Pay the $1,850 rent now"');
-await evaluate(`(() => { [...document.querySelectorAll('[data-move="pay-rent"]')][0].click(); return true; })()`);
+// Round 4, fix 2: Move #2 gives the last $540 a job — into the emergency
+// fund. Ready to Assign must land on $0 and every derived figure follows.
+note(text.includes('Give the last $540 a job'), 'move #2: text states the action — "Give the last $540 a job"');
+await evaluate(`(() => { [...document.querySelectorAll('[data-move="ready-emergency"]')][0].click(); return true; })()`);
 await sleep(500);
 text = await bodyText();
-note(text.includes('Rent paid early'), 'move #2: Apply marks rent paid early');
-note(!text.includes('Pay the $1,850 rent now'), 'move #2: the rent move is gone once paid (no double-pay)');
-note(text.includes('December bills total $764'), 'move #2: December bills total falls to $764 once rent is paid');
-await resetDemo();
+note(text.includes('Gave the last $540 a job'), 'move #2: Apply marks the $540 as given a job');
+note(text.includes('every dollar assigned'), 'move #2: subtitle flips to "every dollar assigned" at $0 Ready');
+note(await evaluate(`document.querySelector('.ready-amount').textContent`) === '$0', 'move #2: Ready to Assign is $0 after Apply');
+note(!text.includes('Give the last $540 a job — move it'), 'move #2: the move is gone once applied (no double-apply)');
+note(text.includes('Future $1,940'), 'move #2: Future allocation rises to $1,940 live');
+// Cross-tab: the emergency fund itself must hold $8,940 everywhere.
+await navigate('#/funds', 1280, 800);
 text = await bodyText();
-note(text.includes('Pay the $1,850 rent now'), 'reset demo restores the rent move');
+note(text.includes('$8,940'), 'move #2: Funds page shows the emergency fund at $8,940');
+note(text.includes('Four sinking funds hold $14,040'), 'move #2: funds total rises to $14,040');
+note(text.includes('8 months to full'), 'move #2: emergency fund is 8 months to full at $400 a month');
+await navigate('#/stress', 1280, 800);
+text = await bodyText();
+note(text.includes('4.5') && text.includes('−$1,636.80 short'), 'move #2: Stress runway is 4.5 months with gap −$1,636.80 (future $1,940)');
+note(text.includes('Fund holds $8,940'), 'move #2: Stress page reads the fund at $8,940');
+await resetDemo();
+await navigate('#/', 1280, 800);
+text = await bodyText();
+note(text.includes('$540') && text.includes('Give the last $540 a job'), 'reset demo restores the $540 Ready move (fund back to $8,400)');
 
 // Round 2, item 1: Month Switcher — October, then September, then back.
 await evaluate(`(() => { [...document.querySelectorAll('.month-btn')].find(b => b.dataset.month === '2026-10').click(); return true; })()`);
@@ -363,10 +377,12 @@ await sleep(400);
 text = await bodyText();
 note(text.includes('$764'), 'bills: marking rent paid drops still-to-pay $2,614 -> $764');
 note(text.includes('WEEK 1 · DEC 1–7') && await evaluate(`[...document.querySelectorAll('.week-cell')][0].textContent.includes('$0')`), 'bills: Week 1 due falls to $0 once rent is paid');
-// Round 2, item 4: Bills sync to the Command Desk — the rent move is gone.
+// Round 4, fix 2: Bills sync to the Command Desk — the due-line under the
+// envelopes table moves with the bills, it is not a hard-coded sentence.
 await navigate('#/', 1280, 800);
 text = await bodyText();
-note(!text.includes('Pay the $1,850 rent now'), 'bills sync: Command Desk rent move is gone once rent is paid');
+note(text.includes('December bills total $764 across 6 bills'), 'bills sync: due-line total falls to $764 across 6 bills once rent is paid');
+note(text.includes('electric $142 due 8 Dec'), 'bills sync: due-line names the next bill — Electric $142 due 8 Dec');
 await navigate('#/bills', 1280, 800);
 await evaluate(`(() => { [...document.querySelectorAll('[data-bill]')].find(b => b.dataset.bill === 'rent').click(); return true; })()`);
 await sleep(300);
@@ -381,7 +397,11 @@ for (const needle of ['Save for the known, kill the costly', 'Emergency fund', '
 hasNoJunk(text, 'funds');
 await noOverflow('funds desktop');
 await screenshot('03-funds.jpg');
-// Round 2, item 3: payoff chart callout + Month-0 label, printed on the chart.
+// Round 4, fix 1: Minimums only must read the SAME months and interest
+// the Stress Test pauses to — one simulation, one answer, both tabs.
+const fundsMinRow = await evaluate(`[...document.querySelectorAll('.plan-table tbody tr')][0].innerText`);
+note(fundsMinRow.includes('59 months') && fundsMinRow.includes('$5,141.80 interest'), `funds: Minimums only is 59 months / $5,141.80 interest (${fundsMinRow.replace(/\n/g, ' ')})`);
+note(!text.includes('$5,164.79'), 'funds: the old $5,164.79 minimums-only figure is gone');
 note(text.includes('Save $265.60 · Debt-free mo 16'), 'payoff chart: callout "Save $265.60 · Debt-free mo 16" is on the chart');
 note(text.includes('Month 0 · $8,250 owed'), 'payoff chart: "$8,250 owed" label sits at Month 0');
 // Item 3: payoff chart has a Y axis, month ticks, and a tooltip in the DOM.
@@ -398,9 +418,13 @@ const startLabelPos = await evaluate(`(() => {
   const label = [...document.querySelectorAll('svg text')].find(t => t.textContent.includes('Month 0'));
   const dotBox = dot.getBBox();
   const labelBox = label.getBBox();
-  return { dotCy: dotBox.y + dotBox.height / 2, labelTop: labelBox.y, labelLeft: labelBox.x };
+  return { dotCy: dotBox.y + dotBox.height / 2, labelTop: labelBox.y, labelBottom: labelBox.y + labelBox.height, labelLeft: labelBox.x };
 })()`);
 note(startLabelPos.dotCy < 30 && startLabelPos.labelTop < 30, `payoff chart: Month-0 label at the top left (${JSON.stringify(startLabelPos)})`);
+// Round 4, fix 3: the label baseline sits 4 px above the start dot, so its
+// descenders clear the curve — the label's bottom edge must stay above
+// the dot's centre.
+note(startLabelPos.labelBottom <= startLabelPos.dotCy, `payoff chart: Month-0 label clears the curve (bottom ${startLabelPos.labelBottom.toFixed(1)} px vs dot centre ${startLabelPos.dotCy.toFixed(1)} px)`);
 note(await evaluate(`!!document.getElementById('payoff-tip')`), 'payoff chart: comparison tooltip group present in DOM');
 await evaluate(`(() => { const s = document.querySelectorAll('.payoff-slice')[6]; s.dispatchEvent(new Event('mouseenter', {bubbles:false})); return true; })()`);
 await sleep(200);
@@ -444,6 +468,11 @@ const compareFit = await evaluate(`(() => {
 })()`);
 note(compareFit.cardBottom <= 800, `stress: comparison card fully visible (bottom ${compareFit.cardBottom.toFixed(0)} px of 800)`, JSON.stringify(compareFit));
 note(compareFit.chartText.includes('Runway') && compareFit.chartText.includes('Debt-free') && compareFit.chartText.includes('No shock') && compareFit.chartText.includes('Scenario'), 'stress: comparison chart shows Runway + Debt-free, No shock vs Scenario');
+// Round 4, fix 4: the Debt-free Scenario bar is TEAL while it still
+// matches No shock (16 vs 16 mo) — red would read as a loss that is not
+// there. It only turns red when the payoff actually stretches.
+const debtFreeFill = await evaluate(`(() => { const m = [...document.querySelectorAll('.cmp-metric')].find(x => x.querySelector('.cmp-label').textContent === 'Debt-free'); return m.querySelectorAll('.cmp-fill')[1].getAttribute('style'); })()`);
+note(debtFreeFill.includes('#0f766e') && !debtFreeFill.includes('#b91c1c'), `stress: Debt-free Scenario bar is teal at 16 vs 16 mo (${debtFreeFill})`);
 // Round 2, item 4: 1-click scenarios — freelance loss: 8.9 months.
 await evaluate(`(() => { [...document.querySelectorAll('[data-scenario]')].find(b => b.dataset.scenario === 'freelance').click(); return true; })()`);
 await sleep(500);
@@ -464,6 +493,7 @@ text = await bodyText();
 note(text.includes('4.9'), 'stress scenario: $3,000 emergency gives 4.9 months runway');
 note(text.includes('Debt-free, extra $400/mo kept') && text.includes('16 months · $1,173.52 interest'), 'stress scenario: debt schedule with extra $400/mo is 16 months / $1,173.52');
 note(text.includes('Debt-free, extra payment paused') && text.includes('59 months · $5,141.80 interest'), 'stress scenario: pausing the extra payment costs 59 months / $5,141.80');
+note(fundsMinRow.includes('$5,141.80 interest'), 'unified interest: Stress paused $5,141.80 matches Funds Minimums only exactly');
 const cmpText = await evaluate(`document.querySelector('.compare-chart').innerText`);
 note(cmpText.includes('No shock') && cmpText.includes('Scenario') && cmpText.includes('Runway') && cmpText.includes('Debt-free'), 'stress scenario: base-vs-scenario comparison chart is drawn with labels');
 // Round 2, item 4: Clear scenario restores the planning case.
@@ -482,10 +512,16 @@ text = await bodyText();
 note(text.includes('−$696.80 short'), 'rescue: pausing the $400 extra payment moves the gap to −$696.80');
 note(text.includes('9.9'), 'rescue: pausing the extra payment lifts the runway to 9.9 months');
 note(await evaluate(`document.querySelector('.compare-chart').innerText.includes('59 mo')`), 'rescue: comparison chart shows debt-free stretching to 59 mo');
+// Round 4, fix 4: with the extra payment paused the payoff really does
+// stretch to 59 mo — now the Debt-free Scenario bar turns red.
+const debtFreeFillRed = await evaluate(`(() => { const m = [...document.querySelectorAll('.cmp-metric')].find(x => x.querySelector('.cmp-label').textContent === 'Debt-free'); return m.querySelectorAll('.cmp-fill')[1].getAttribute('style'); })()`);
+note(debtFreeFillRed.includes('#b91c1c'), `stress: Debt-free Scenario bar turns red at 59 vs 16 mo (${debtFreeFillRed})`);
 await evaluate(`(() => { document.querySelector('[data-rescue="pauseExtra"]').click(); return true; })()`);
 await sleep(500);
 text = await bodyText();
 note(text.includes('6.3') && text.includes('−$1,096.80 short'), 'rescue: unticking restores the 6.3-month planning case');
+const debtFreeFillBack = await evaluate(`(() => { const m = [...document.querySelectorAll('.cmp-metric')].find(x => x.querySelector('.cmp-label').textContent === 'Debt-free'); return m.querySelectorAll('.cmp-fill')[1].getAttribute('style'); })()`);
+note(debtFreeFillBack.includes('#0f766e') && !debtFreeFillBack.includes('#b91c1c'), `stress: Debt-free Scenario bar is teal again once unpaused (${debtFreeFillBack})`);
 await evaluate(`(() => { document.querySelector('[data-rescue="cutDiningFun"]').click(); return true; })()`);
 await sleep(500);
 text = await bodyText();

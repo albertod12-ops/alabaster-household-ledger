@@ -102,8 +102,11 @@ export function payoffChart(points, callout) {
   // The "$ owed" label sits at the curve's start point (Month 0, top
   // left), with a dot marker on the curve itself — not down by the $0
   // axis, where it read as a footnote. The callout keeps the top-right.
+  // The label baseline sits 4 px ABOVE the start point, so its descenders
+  // clear the curve near the start (8 px higher than the first draft,
+  // which touched the line — caught visually, round 4).
   const startY = y(maxBalance);
-  const startLabel = `<g><circle class="payoff-start-dot" cx="${x(0).toFixed(1)}" cy="${startY.toFixed(1)}" r="4" fill="#0f766e" stroke="#faf7f1" stroke-width="1.5"/><text x="${left + 10}" y="${(startY + 4).toFixed(1)}" font-size="11" font-weight="700" fill="#1c1b1a">Month 0 · $${Math.round(maxBalance).toLocaleString()} owed</text></g>`;
+  const startLabel = `<g><circle class="payoff-start-dot" cx="${x(0).toFixed(1)}" cy="${startY.toFixed(1)}" r="4" fill="#0f766e" stroke="#faf7f1" stroke-width="1.5"/><text x="${left + 10}" y="${(startY - 4).toFixed(1)}" font-size="11" font-weight="700" fill="#1c1b1a">Month 0 · $${Math.round(maxBalance).toLocaleString()} owed</text></g>`;
   const calloutSvg = callout
     ? `<g><rect x="${width - 216}" y="12" width="206" height="18" rx="9" fill="#eef5f3"/><text x="${width - 16}" y="25" text-anchor="end" font-size="11" font-weight="700" fill="#0f766e">${callout}</text></g>`
     : '';

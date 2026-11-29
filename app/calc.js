@@ -59,8 +59,14 @@ export function billsTotal(bills = BILLS) {
 
 // True amortisation: each month interest accrues on every balance, the
 // minimum is paid on every debt, and the extra payment (plus any minimum
-// freed by a cleared debt) goes to the chosen target first. Returns the
-// months to clear all debts and the total interest paid.
+// freed by a cleared debt) goes to the chosen target first. The freed
+// minimum rolls into the remaining debt for EVERY strategy — including
+// 'minimum' — because the household keeps paying the same $245 a month
+// until every debt is gone; letting a freed minimum vanish would make
+// "minimums only" a different, cheaper-payment simulation than the one the
+// Stress Test pauses to. One function, one answer: minimums-only interest
+// is identical on the Funds page and the Stress Test. Returns the months
+// to clear all debts and the total interest paid.
 export function payoffPlan(strategy, extraPerMonth, debts = DEBTS) {
   const balances = debts.map((d) => ({ ...d, balance: d.balance }));
   const order = (list) => {
@@ -87,14 +93,16 @@ export function payoffPlan(strategy, extraPerMonth, debts = DEBTS) {
       debt.balance -= pay;
       if (debt.balance <= 0) pool += debt.min; // freed minimum joins the pool
     }
-    if (strategy !== 'minimum') {
-      for (const debt of order(balances)) {
-        if (pool <= 0) break;
-        if (debt.balance <= 0) continue;
-        const pay = Math.min(debt.balance, pool);
-        debt.balance -= pay;
-        pool -= pay;
-      }
+    // The pool — extra payment plus any freed minimum — is always paid
+    // toward the target, for every strategy. (For 'minimum' the pool is
+    // zero until the first debt clears, so this only changes what happens
+    // after a clearance: the freed minimum keeps working, as it should.)
+    for (const debt of order(balances)) {
+      if (pool <= 0) break;
+      if (debt.balance <= 0) continue;
+      const pay = Math.min(debt.balance, pool);
+      debt.balance -= pay;
+      pool -= pay;
     }
     if (balances.every((d) => d.balance <= 0.005)) break;
   }
@@ -151,7 +159,10 @@ export function payoffCurve(extraPerMonth, debts = DEBTS) {
 // futureCut is money freed by pausing part of the future allocation
 // (extra debt payment, sinking funds): it comes off the future total, so
 // the monthly gap reads income - spending - future, with every term shown.
-export function stressRunway({ incomeShock, inflation, oneOff, rentUp = 0 }, envelopes = ENVELOPES, futureCut = 0) {
+// funds is the live fund list (the store's), so a move that tops the
+// emergency fund up — e.g. giving it the last Ready to Assign — raises the
+// reserve the runway is computed from, instead of the seed figure.
+export function stressRunway({ incomeShock, inflation, oneOff, rentUp = 0 }, envelopes = ENVELOPES, futureCut = 0, funds = FUNDS) {
   const income = incomeTotal() * (1 - incomeShock);
   const planned = envelopes
     .filter((e) => e.group !== 'future')
@@ -161,7 +172,7 @@ export function stressRunway({ incomeShock, inflation, oneOff, rentUp = 0 }, env
     .reduce((sum, e) => sum + e.budget, 0) - futureCut;
   const spending = planned * (1 + inflation) + rentUp;
   const net = income - spending - future;
-  const emergency = FUNDS.find((f) => f.id === 'emergency');
+  const emergency = funds.find((f) => f.id === 'emergency');
   const reserve = emergency.saved - oneOff;
   if (net >= 0) return { income, spending, future, net, reserve, months: Infinity, verdict: 'growing' };
   const months = reserve > 0 ? reserve / -net : 0;
@@ -180,11 +191,11 @@ export function stressRunway({ incomeShock, inflation, oneOff, rentUp = 0 }, env
 // dining + fun zeroes those two budgets (so inflation-adjusted spending
 // falls), pausing the extra debt payment or the sinking funds frees that
 // future allocation. Returns the result plus what each toggle freed.
-export function stressWithRescue(s, envelopes = ENVELOPES, rescue = {}) {
+export function stressWithRescue(s, envelopes = ENVELOPES, rescue = {}, funds = FUNDS) {
   const envs = rescue.cutDiningFun
     ? envelopes.map((e) => (e.id === 'dining' || e.id === 'fun' ? { ...e, budget: 0 } : e))
     : envelopes;
   const futureCut = (rescue.pauseExtra ? 400 : 0) + (rescue.pauseSinking ? 360 : 0);
-  const result = stressRunway(s, envs, futureCut);
+  const result = stressRunway(s, envs, futureCut, funds);
   return { ...result, futureCut, freed: futureCut + (rescue.cutDiningFun ? 380 : 0) };
 }

@@ -17,6 +17,19 @@ function round2(n) {
   return Math.round(n * 100) / 100;
 }
 
+// The next unpaid bill, as one short clause for the due-line under the
+// envelopes table — fully derived, so paying a bill on the Bills tab moves
+// this line too ("rent $1,850 due 1 Dec" by default; "Electric $142 due
+// 8 Dec" once the rent is paid; "all paid" when nothing is left).
+function nextBillLine(bills) {
+  const unpaid = bills.filter((b) => !b.paid).slice().sort((a, b) => a.due.localeCompare(b.due));
+  if (!unpaid.length) return ' — all paid.';
+  const next = unpaid[0];
+  const name = next.label.split(' — ')[0];
+  const day = Number(next.due.slice(8));
+  return ` — ${name.charAt(0).toLowerCase() + name.slice(1)} ${money(next.amount)} due ${day} Dec.`;
+}
+
 export function html() {
   const state = getState();
   const month = viewMonth;
@@ -88,11 +101,16 @@ export function html() {
       });
     }
   }
-  const rentBill = state.bills.find((b) => b.id === 'rent');
-  if (rentBill && !rentBill.paid && !applied.some((a) => a.id === 'pay-rent')) {
+  // Move #2 is the zero-based move: give the last unassigned dollar a
+  // job. The $540 still to assign goes into the emergency fund — the
+  // fund's saved balance and the emergency envelope's budget both rise by
+  // it, so Ready to Assign lands on $0 and every KPI follows live.
+  const emergencyFund = state.funds.find((f) => f.id === 'emergency');
+  if (ready > 0 && !applied.some((a) => a.id === 'ready-emergency')) {
     liveMoves.push({
-      id: 'pay-rent',
-      text: `Pay the ${money(1850)} rent now — ${money(left + ready)} is on hand after ${monthLabel} spending.`,
+      id: 'ready-emergency',
+      text: `Give the last ${money(ready)} a job — move it into the emergency fund (${money(emergencyFund.saved)} of ${money(emergencyFund.goal)}).`,
+      amount: ready,
     });
   }
   if (state.extraDebt < 500 && !applied.some((a) => a.id === 'avalanche-extra')) {
@@ -141,7 +159,7 @@ export function html() {
         <ul class="legend">
           <li><i style="background:#1c1b1a"></i>Needs ${money(groups.needs)} · ${pct(groups.needs, income)} <em>target 50% — over, rent is the cause</em></li>
           <li><i style="background:#b45309"></i>Wants ${money(groups.wants)} · ${pct(groups.wants, income)} <em>target 30%</em></li>
-          <li><i style="background:#0f766e"></i>Future ${money(groups.future)} · ${pct(groups.future, income)} <em>target 20% — on plan</em></li>
+          <li><i style="background:#0f766e"></i>Future ${money(groups.future)} · ${pct(groups.future, income)} <em>target 20%${(groups.future / income) * 100 > 22 ? ' — ahead of plan' : ' — on plan'}</em></li>
           <li><i style="background:#e3ddd2"></i>Unassigned ${money(ready)} · ${pct(ready, income)}</li>
         </ul>
       </section>
@@ -166,7 +184,7 @@ export function html() {
           <thead><tr><th>Envelope</th><th class="num">Budget</th><th class="num">Spent</th><th>Used</th><th class="num">Left</th></tr></thead>
           <tbody>${envelopeRows}</tbody>
         </table>
-        <p class="muted due-line">December bills total ${money(unpaidBills(state.bills).reduce((s, b) => s + b.amount, 0))} across 7 bills — rent ${money(1850)} due 1 Dec. <a href="#/bills">All bills →</a></p>
+        <p class="muted due-line">December bills total ${money(unpaidBills(state.bills).reduce((s, b) => s + b.amount, 0))} across ${unpaidBills(state.bills).length} ${unpaidBills(state.bills).length === 1 ? 'bill' : 'bills'}${nextBillLine(state.bills)} <a href="#/bills">All bills →</a></p>
       </section>
     </div>
   </div>`;
@@ -208,12 +226,20 @@ export function bind(root) {
           target.budget = round2(target.budget + amount);
           donor.budget = round2(donor.budget - amount);
           state.appliedMoves.push({ id: 'cover-over', target: target.id, note: `${target.label} covered — ${money(amount)} moved from ${donor.label}.` });
-        } else if (kind === 'pay-rent') {
-          const rent = state.bills.find((b) => b.id === 'rent');
-          if (!rent || rent.paid) return;
-          if (state.appliedMoves.some((a) => a.id === 'pay-rent')) return;
-          rent.paid = true;
-          state.appliedMoves.push({ id: 'pay-rent', note: 'Rent paid early — $1,850.' });
+        } else if (kind === 'ready-emergency') {
+          // Zero-based: the unassigned remainder goes into the emergency
+          // fund. Both the envelope budget (so Ready to Assign hits $0)
+          // and the fund's saved balance rise by the same amount, and the
+          // move is recorded so it can never fire twice.
+          if (state.appliedMoves.some((a) => a.id === 'ready-emergency')) return;
+          const amount = round2(incomeTotal() - assignedTotal(state.envelopes));
+          if (amount <= 0) return;
+          const fund = state.funds.find((f) => f.id === 'emergency');
+          const env = state.envelopes.find((e) => e.id === 'emergency');
+          if (!fund || !env) return;
+          fund.saved = round2(fund.saved + amount);
+          env.budget = round2(env.budget + amount);
+          state.appliedMoves.push({ id: 'ready-emergency', note: `Gave the last ${money(amount)} a job — moved it into the emergency fund.` });
         } else if (kind === 'avalanche-extra') {
           if (state.extraDebt >= 500) return;
           if (state.appliedMoves.some((a) => a.id === 'avalanche-extra')) return;
