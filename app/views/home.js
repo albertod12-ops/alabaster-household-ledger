@@ -32,7 +32,6 @@ export function html() {
   const futureAssigned = state.envelopes.filter((e) => e.group === 'future').reduce((s, e) => s + e.budget, 0);
   const { groups } = groupTotals(state.envelopes, spentEnv);
   const months = monthlyTotals(state.txs).map((m) => ({ ...m, income }));
-  const dueSoon = unpaidBills(state.bills).filter((b) => b.due <= '2026-12-08');
   const snow = payoffPlan('snowball', state.extraDebt, state.debts);
   const aval = payoffPlan('avalanche', state.extraDebt, state.debts);
   const over = state.envelopes.filter((e) => e.group !== 'future' && spentEnv[e.id] > e.budget);
@@ -93,7 +92,7 @@ export function html() {
   if (rentBill && !rentBill.paid && !applied.some((a) => a.id === 'pay-rent')) {
     liveMoves.push({
       id: 'pay-rent',
-      text: `Rent of ${money(1850)} is due 1 December — ${money(left + ready)} is on hand after ${monthLabel} spending.`,
+      text: `Pay the ${money(1850)} rent now — ${money(left + ready)} is on hand after ${monthLabel} spending.`,
     });
   }
   if (state.extraDebt < 500 && !applied.some((a) => a.id === 'avalanche-extra')) {
@@ -112,7 +111,7 @@ export function html() {
       <h1>Every dollar has a job.</h1>
       <p class="lede">${lede}</p>
       <div class="month-switch" role="group" aria-label="Month">
-        ${['2026-09', '2026-10', '2026-11'].map((m) => `<button class="btn-small month-btn" data-month="${m}" aria-pressed="${m === month}">${MONTH_LABEL[m]} 2026</button>`).join('')}
+        ${['2026-09', '2026-10', '2026-11'].map((m) => `<button class="btn-small month-btn" data-month="${m}" aria-pressed="${m === month}"><span class="month-long">${MONTH_LABEL[m]} 2026</span><span class="month-short">${MONTH_SHORT[m]} 2026</span></button>`).join('')}
       </div>
     </div>
     <div class="ready-card">
@@ -167,12 +166,7 @@ export function html() {
           <thead><tr><th>Envelope</th><th class="num">Budget</th><th class="num">Spent</th><th>Used</th><th class="num">Left</th></tr></thead>
           <tbody>${envelopeRows}</tbody>
         </table>
-      </section>
-
-      <section class="card alert-card">
-        <div class="card-head"><h2>Due soon</h2><a href="#/bills">All bills →</a></div>
-        ${dueSoon.map((b) => `<p class="bill-line"><strong>${b.label}</strong> — ${money(b.amount)} · due ${b.due.slice(8)} Dec</p>`).join('')}
-        <p class="muted">November insurance, $310, is paid. December bills total ${money(unpaidBills(state.bills).reduce((s, b) => s + b.amount, 0))} across 7 bills.</p>
+        <p class="muted due-line">December bills total ${money(unpaidBills(state.bills).reduce((s, b) => s + b.amount, 0))} across 7 bills — rent ${money(1850)} due 1 Dec. <a href="#/bills">All bills →</a></p>
       </section>
     </div>
   </div>`;

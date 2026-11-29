@@ -2,8 +2,9 @@
 // app/calc.js and fails (exit 1) on the first mismatch. Run: node check.mjs
 import {
   incomeTotal, assignedTotal, spentTotal, spentByEnvelope, monthlyTotals,
-  billsTotal, payoffPlan, stressRunway,
+  billsTotal, payoffPlan, stressRunway, stressWithRescue,
 } from './app/calc.js';
+import { payoffChart } from './app/charts.js';
 import { ENVELOPES, BILLS, FUNDS, DEBTS } from './app/data.js';
 
 const failures = [];
@@ -95,6 +96,39 @@ const paid = payoffPlan('avalanche', 400);
 const paused = payoffPlan('avalanche', 0);
 if (!(paused.months === 59 && Math.abs(paused.interest - 5141.8) < 0.005)) failures.push('paused avalanche must be 59 months / $5,141.80');
 if (!(paid.months === 16 && Math.abs(paid.interest - 1173.52) < 0.005)) failures.push('avalanche with $400 extra must be 16 months / $1,173.52');
+
+// The gap must add up in the open: income - spending - future = net.
+// Planning case: $5,120 - $4,816.80 - $1,400 = -$1,096.80.
+const gap = stressRunway({ incomeShock: 0.2, inflation: 0.08, oneOff: 1500 });
+check('planning gap future term', gap.future, 1400);
+check('planning gap net', gap.net, -1096.8);
+if (!(Math.abs(gap.income - gap.spending - gap.future - gap.net) < 0.005)) failures.push('gap must equal income - spending - future');
+// Rescue toggles, planning case (reserve after the one-off: $6,900).
+const rPause = stressWithRescue({ incomeShock: 0.2, inflation: 0.08, oneOff: 1500 }, ENVELOPES, { pauseExtra: true });
+check('rescue pause extra: future', rPause.future, 1000);
+check('rescue pause extra: net', rPause.net, -696.8);
+console.log(`ok   rescue pause extra: runway ${rPause.months.toFixed(1)} months (expected 9.9)`);
+if (!(Math.abs(rPause.months - 9.9) < 0.05)) failures.push('rescue pause extra runway must be 9.9 months');
+const rCut = stressWithRescue({ incomeShock: 0.2, inflation: 0.08, oneOff: 1500 }, ENVELOPES, { cutDiningFun: true });
+check('rescue cut dining+fun: spending', rCut.spending, 4406.4);
+check('rescue cut dining+fun: net', rCut.net, -686.4);
+console.log(`ok   rescue cut dining+fun: runway ${rCut.months.toFixed(1)} months (expected 10.1)`);
+if (!(Math.abs(rCut.months - 10.1) < 0.05)) failures.push('rescue cut dining+fun runway must be 10.1 months');
+const rSink = stressWithRescue({ incomeShock: 0.2, inflation: 0.08, oneOff: 1500 }, ENVELOPES, { pauseSinking: true });
+check('rescue pause sinking: future', rSink.future, 1040);
+check('rescue pause sinking: net', rSink.net, -736.8);
+console.log(`ok   rescue pause sinking: runway ${rSink.months.toFixed(1)} months (expected 9.4)`);
+if (!(Math.abs(rSink.months - 9.4) < 0.05)) failures.push('rescue pause sinking runway must be 9.4 months');
+const rAll = stressWithRescue({ incomeShock: 0.2, inflation: 0.08, oneOff: 1500 }, ENVELOPES, { pauseExtra: true, cutDiningFun: true, pauseSinking: true });
+check('rescue all three: net', rAll.net, 73.6);
+if (!(rAll.verdict === 'growing')) failures.push('all three rescue steps must leave the fund growing');
+// Payoff chart: Y tops at $9,000 and the Month-0 label sits at the start.
+import { payoffCurve } from './app/calc.js';
+const curveSvg = payoffChart(payoffCurve(400), 'Save $265.60 · Debt-free mo 16');
+if (!curveSvg.includes('$9,000')) failures.push('payoff chart Y axis must top at $9,000');
+if (!curveSvg.includes('Month 0 · $8,250 owed')) failures.push('payoff chart must label Month 0 · $8,250 owed');
+if (!curveSvg.includes('payoff-start-dot')) failures.push('payoff chart must mark the curve start with a dot');
+console.log('ok   payoff chart: Y $9,000, Month-0 label with dot marker');
 
 if (failures.length) {
   console.error(`\nseedCheck FAILED: ${failures.join('; ')}`);

@@ -73,7 +73,7 @@ button, input, select { font: inherit; font-variant-numeric: tabular-nums; }
 
 /* Page frame — tightened so the Command Desk fits one 800 px screen */
 .page { max-width: 1240px; margin: 0 auto; padding: 8px 28px 16px; }
-.page-head { display: flex; gap: 24px; justify-content: space-between; align-items: flex-start; margin-bottom: 6px; }
+.page-head { display: flex; gap: 24px; justify-content: space-between; align-items: flex-start; margin-bottom: 4px; }
 .ready-card {
   background: var(--card); border: 1px solid var(--line); border-radius: 10px;
   padding: 8px 14px; min-width: 250px; text-align: right;
@@ -82,7 +82,7 @@ button, input, select { font: inherit; font-variant-numeric: tabular-nums; }
 .runway-unit { font-size: 15px; color: var(--muted); }
 .card {
   background: var(--card); border: 1px solid var(--line); border-radius: 10px;
-  padding: 9px 14px; margin-bottom: 10px; overflow-x: auto;
+  padding: 8px 14px; margin-bottom: 10px; overflow-x: auto;
 }
 /* Grid children may shrink below their content width; a wide table then
    scrolls inside its own card instead of widening the whole page. */
@@ -122,10 +122,10 @@ td { padding: 3px 6px; border-bottom: 1px solid #f0ebe1; vertical-align: middle;
 tr:last-child td { border-bottom: none; }
 .bar { display: block; height: 8px; background: #ece7dd; border-radius: 4px; overflow: hidden; min-width: 70px; }
 .bar > span { display: block; height: 100%; border-radius: 4px; }
-.big-bar { height: 14px; margin: 10px 0 4px; }
-.budget-wrap { display: inline-flex; align-items: center; gap: 2px; border-bottom: 1px dashed #c9c1b2; padding-bottom: 1px; }
+.big-bar { height: 14px; margin: 8px 0 2px; }
+.budget-wrap { display: inline-flex; align-items: center; gap: 0; border-bottom: 1px dashed #c9c1b2; padding-bottom: 1px; }
 .budget-dollar { color: var(--muted); font-size: 13px; }
-.budget-input { width: 62px; text-align: right; border: 1px solid transparent; background: transparent; border-radius: 4px; padding: 1px 4px; }
+.budget-input { width: 58px; text-align: right; border: 1px solid transparent; background: transparent; border-radius: 4px; padding: 1px 2px; }
 .budget-input:hover, .budget-input:focus { border-color: var(--line); background: #fff; cursor: text; }
 .move-apply { margin-left: 8px; white-space: nowrap; }
 .move-applied { color: var(--muted); }
@@ -152,8 +152,8 @@ tr:last-child td { border-bottom: none; }
 .paid-tag { color: var(--emerald); font-weight: 700; }
 .due-tag { color: var(--amber); font-weight: 700; }
 .winner-row td { background: #eef5f3; }
-.verdict { border-left: 3px solid var(--emerald); padding: 6px 0 6px 12px; margin: 10px 0 0; font-size: 14px; }
-.subhead { margin: 14px 0 6px; }
+.verdict { border-left: 3px solid var(--emerald); padding: 6px 0 6px 12px; margin: 6px 0 0; font-size: 14px; }
+.subhead { margin: 10px 0 4px; }
 
 /* Ledger */
 .filters { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; }
@@ -163,7 +163,7 @@ tr:last-child td { border-bottom: none; }
   font: 400 14px -apple-system, 'Segoe UI', sans-serif; text-transform: none; letter-spacing: 0;
 }
 .filter-total { margin-left: auto; font-weight: 700; font-size: 14px; }
-.row-cat { border: 1px solid transparent; background: transparent; border-radius: 4px; padding: 2px; max-width: 150px; }
+.row-cat { border: 1px solid transparent; background: transparent; border-radius: 4px; padding: 2px 1px; max-width: 134px; }
 .row-cat:hover { border-color: var(--line); background: #fff; }
 .drawer { position: fixed; inset: 0; background: rgba(28, 27, 26, 0.45); display: flex; justify-content: flex-end; z-index: 10; }
 .drawer[hidden] { display: none; }
@@ -189,10 +189,13 @@ tr:last-child td { border-bottom: none; }
 .fund-amount { font-size: 21px; margin: 4px 0 8px; }
 .fund-card .bar { margin-bottom: 8px; }
 .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
-.slider-label { display: block; margin: 12px 0 4px; font-size: 14px; }
+.slider-label { display: block; margin: 8px 0 2px; font-size: 14px; }
 .slider-label input[type="range"] { display: block; width: 100%; margin-top: 6px; accent-color: var(--emerald); }
-.stress-nums p { display: flex; justify-content: space-between; border-bottom: 1px solid #f0ebe1; padding: 7px 0; margin: 0; }
+.stress-nums p { display: flex; justify-content: space-between; border-bottom: 1px solid #f0ebe1; padding: 4px 0; margin: 0; }
+.nums-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; }
+.nums-grid p { font-size: 13px; }
 .preset-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 10px; }
+.preset-row .btn-small[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .runway-scale { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin: 0; }
 
 .site-footer { max-width: 1240px; margin: 0 auto; padding: 0 28px 24px; color: var(--muted); font-size: 12.5px; }
@@ -202,7 +205,34 @@ tr:last-child td { border-bottom: none; }
 .month-switch { display: flex; gap: 4px; margin-top: 6px; }
 .month-btn { border: 1px solid var(--line); background: var(--card); }
 .month-btn[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.month-short { display: none; }
 .scenario-btn[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+/* Stress comparison chart: compact HTML bars, locked proportions */
+.compare-chart { margin: 2px 0 6px; }
+.cmp-metric { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 6px; }
+.cmp-label { width: 74px; flex: none; font: 700 12px -apple-system, 'Segoe UI', sans-serif; padding-top: 10px; }
+.cmp-bars { flex: 1; min-width: 0; }
+.cmp-row { display: flex; gap: 8px; align-items: center; margin-bottom: 3px; }
+.cmp-who { width: 62px; flex: none; font-size: 11px; color: var(--muted); text-align: right; }
+.cmp-track { flex: 1; height: 12px; background: #ece7dd; border-radius: 6px; overflow: hidden; }
+.cmp-fill { display: block; height: 100%; border-radius: 6px; }
+.cmp-val { width: 52px; flex: none; font-size: 12px; font-weight: 700; white-space: nowrap; }
+
+/* Survival steps: real checkboxes that re-run the numbers live */
+.rescue { display: block; font-size: 14px; margin: 0 0 6px; cursor: pointer; }
+.rescue input { accent-color: var(--emerald); margin-right: 6px; }
+
+/* Bills two-column layout: denser calendar left, full list right */
+.bills-grid { grid-template-columns: 7fr 5fr; }
+.bills-grid .cal-day { height: 56px; }
+.bills-grid .cal-bill { font-size: 11px; }
+.cal-day[data-bill-day] { cursor: pointer; }
+.cal-selected { outline: 2px solid var(--emerald); outline-offset: -2px; }
+.row-selected td { background: #eef5f3; }
+
+/* One concise bills line under the envelopes table (replaces the cut card) */
+.due-line { margin: 6px 0 0; font-size: 12.5px; }
 
 /* Ledger category chips: one-tap filter + 3-month total per envelope */
 .chip-row { display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 12px; }
@@ -240,15 +270,29 @@ tr:last-child td { border-bottom: none; }
   .site-nav {
     order: 3; flex-basis: 100%; flex-wrap: nowrap; overflow-x: auto;
     gap: 2px; padding-top: 2px; scrollbar-width: none;
+    /* Soft fade at the scroll edge so a cut tab never reads as a bug */
+    -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+    mask-image: linear-gradient(to right, #000 88%, transparent 100%);
   }
   .site-nav::-webkit-scrollbar { display: none; }
   .site-nav a { padding: 5px 8px; font-size: 12.5px; white-space: nowrap; }
+  /* Short month labels on mobile: "Nov 2026", not "November 2026" */
+  .month-long { display: none; }
+  .month-short { display: inline; }
+  /* Trend chart labels stay readable on the phone: bigger in SVG units */
+  .trend-chart .trend-value { font-size: 13px; }
+  .trend-chart .trend-x { font-size: 12px; }
+  .trend-chart .trend-avg { font-size: 11px; }
   .page-head { flex-direction: column; gap: 10px; }
   .ready-card { text-align: left; min-width: 0; width: 100%; }
   .cal-bill { display: none; }
   .cal-day { height: 44px; }
   .week-strip { grid-template-columns: 1fr 1fr; }
   h1 { font-size: 23px; }
+}
+@media (max-width: 430px) {
+  .site-nav a { padding: 5px 6px; font-size: 12px; }
+  .month-btn { padding: 4px 6px; }
 }
 @media print {
   body { background: #fff; }

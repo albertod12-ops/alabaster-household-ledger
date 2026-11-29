@@ -30,7 +30,9 @@ export function loadState() {
     // Old exports predate the stress fields: fill them from the defaults
     // so the Stress Test never reads an undefined shock or scenario.
     parsed.stress = { ...STRESS_DEFAULTS, ...(parsed.stress || {}) };
+    parsed.stress.rescue = { ...STRESS_DEFAULTS.rescue, ...((parsed.stress || {}).rescue || {}) };
     if (typeof parsed.stress.rentUp !== 'number') parsed.stress.rentUp = 0;
+    if (typeof parsed.stress.preset !== 'string') parsed.stress.preset = 'planning';
     if (typeof parsed.extraDebt !== 'number') parsed.extraDebt = 400;
     return parsed;
   } catch {
@@ -80,7 +82,9 @@ export function importJson(text) {
   }
   if (!Array.isArray(parsed.appliedMoves)) parsed.appliedMoves = [];
   parsed.stress = { ...STRESS_DEFAULTS, ...(parsed.stress || {}) };
+  parsed.stress.rescue = { ...STRESS_DEFAULTS.rescue, ...((parsed.stress || {}).rescue || {}) };
   if (typeof parsed.stress.rentUp !== 'number') parsed.stress.rentUp = 0;
+  if (typeof parsed.stress.preset !== 'string') parsed.stress.preset = 'planning';
   if (typeof parsed.extraDebt !== 'number') parsed.extraDebt = 400;
   state = parsed;
   saveState();

@@ -148,26 +148,43 @@ export function payoffCurve(extraPerMonth, debts = DEBTS) {
 // A shortfall month burns the emergency fund; a surplus month grows it.
 // rentUp is an extra fixed monthly cost (e.g. a rent rise) on top of the
 // inflation-adjusted plan; oneOff is a single hit to the reserve.
-export function stressRunway({ incomeShock, inflation, oneOff, rentUp = 0 }, envelopes = ENVELOPES) {
+// futureCut is money freed by pausing part of the future allocation
+// (extra debt payment, sinking funds): it comes off the future total, so
+// the monthly gap reads income - spending - future, with every term shown.
+export function stressRunway({ incomeShock, inflation, oneOff, rentUp = 0 }, envelopes = ENVELOPES, futureCut = 0) {
   const income = incomeTotal() * (1 - incomeShock);
   const planned = envelopes
     .filter((e) => e.group !== 'future')
     .reduce((sum, e) => sum + e.budget, 0);
   const future = envelopes
     .filter((e) => e.group === 'future')
-    .reduce((sum, e) => sum + e.budget, 0);
+    .reduce((sum, e) => sum + e.budget, 0) - futureCut;
   const spending = planned * (1 + inflation) + rentUp;
   const net = income - spending - future;
   const emergency = FUNDS.find((f) => f.id === 'emergency');
   const reserve = emergency.saved - oneOff;
-  if (net >= 0) return { income, spending, net, reserve, months: Infinity, verdict: 'growing' };
+  if (net >= 0) return { income, spending, future, net, reserve, months: Infinity, verdict: 'growing' };
   const months = reserve > 0 ? reserve / -net : 0;
   return {
     income,
     spending,
+    future,
     net,
     reserve,
     months,
     verdict: months >= 6 ? 'comfortable' : months >= 3 ? 'tight' : 'critical',
   };
+}
+
+// The rescue toggles on the Stress Test, applied to a shock: cutting
+// dining + fun zeroes those two budgets (so inflation-adjusted spending
+// falls), pausing the extra debt payment or the sinking funds frees that
+// future allocation. Returns the result plus what each toggle freed.
+export function stressWithRescue(s, envelopes = ENVELOPES, rescue = {}) {
+  const envs = rescue.cutDiningFun
+    ? envelopes.map((e) => (e.id === 'dining' || e.id === 'fun' ? { ...e, budget: 0 } : e))
+    : envelopes;
+  const futureCut = (rescue.pauseExtra ? 400 : 0) + (rescue.pauseSinking ? 360 : 0);
+  const result = stressRunway(s, envs, futureCut);
+  return { ...result, futureCut, freed: futureCut + (rescue.cutDiningFun ? 380 : 0) };
 }
