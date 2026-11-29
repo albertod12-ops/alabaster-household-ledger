@@ -6,6 +6,12 @@ import { getState, update } from '../store.js';
 import { trendChart, gaugeBar, bindChartTips } from '../charts.js';
 
 const GROUP_COLOR = { needs: '#1c1b1a', wants: '#b45309', future: '#0f766e' };
+const MONTH_LABEL = { '2026-09': 'September', '2026-10': 'October', '2026-11': 'November' };
+const MONTH_SHORT = { '2026-09': 'Sep', '2026-10': 'Oct', '2026-11': 'Nov' };
+
+// The month the Command Desk is showing. View-local (not stored): every
+// reload opens on November, the month the demo is built around.
+let viewMonth = '2026-11';
 
 function round2(n) {
   return Math.round(n * 100) / 100;
@@ -13,12 +19,15 @@ function round2(n) {
 
 export function html() {
   const state = getState();
-  const month = '2026-11';
+  const month = viewMonth;
+  const monthLabel = MONTH_LABEL[month];
   const income = incomeTotal();
   const assigned = assignedTotal(state.envelopes);
   const ready = income - assigned;
   const spent = spentTotal(month, state.txs);
   const spentEnv = spentByEnvelope(month, state.txs);
+  const monthTxs = state.txs.filter((tx) => tx.date.startsWith(month));
+  const monthEnvelopes = new Set(monthTxs.map((tx) => tx.env)).size;
   const left = assigned - spent - state.envelopes.filter((e) => e.group === 'future').reduce((s, e) => s + e.budget, 0);
   const futureAssigned = state.envelopes.filter((e) => e.group === 'future').reduce((s, e) => s + e.budget, 0);
   const { groups } = groupTotals(state.envelopes, spentEnv);
@@ -30,12 +39,13 @@ export function html() {
   const applied = state.appliedMoves || [];
 
   // The subtitle is honest about the Ready to Assign balance: "every
-  // dollar assigned" is only true when it really is $0.
+  // dollar assigned" is only true when it really is $0. It stays one
+  // line: the heading already says every dollar has a job.
   const lede = ready === 0
-    ? `A zero-based plan for a family of four: ${money(income)} in, every dollar assigned, nothing left to drift.`
+    ? `A zero-based plan for a family of four: ${money(income)} in, every dollar assigned.`
     : ready > 0
-      ? `A zero-based plan for a family of four: ${money(income)} in, ${money(ready)} still to assign — every dollar gets a job before the month ends.`
-      : `A zero-based plan for a family of four: ${money(income)} in, over-assigned by ${money(-ready)} — pull ${money(-ready)} back from an envelope.`;
+      ? `A zero-based plan for a family of four: ${money(income)} in, ${money(ready)} still to assign.`
+      : `A zero-based plan for a family of four: ${money(income)} in, over-assigned by ${money(-ready)}.`;
   const leftSub = ready === 0
     ? `Future already has its ${money(futureAssigned)} — nothing left unassigned.`
     : `Future already has its ${money(futureAssigned)} · ${money(ready)} still to assign`;
@@ -83,7 +93,7 @@ export function html() {
   if (rentBill && !rentBill.paid && !applied.some((a) => a.id === 'pay-rent')) {
     liveMoves.push({
       id: 'pay-rent',
-      text: `Rent of ${money(1850)} is due 1 December — ${money(left + ready)} is on hand after November spending.`,
+      text: `Rent of ${money(1850)} is due 1 December — ${money(left + ready)} is on hand after ${monthLabel} spending.`,
     });
   }
   if (state.extraDebt < 500 && !applied.some((a) => a.id === 'avalanche-extra')) {
@@ -98,9 +108,12 @@ export function html() {
   return `
   <section class="page-head">
     <div>
-      <p class="eyebrow">November 2026 · The Mercer Household</p>
+      <p class="eyebrow">${monthLabel} 2026 · The Mercer Household</p>
       <h1>Every dollar has a job.</h1>
       <p class="lede">${lede}</p>
+      <div class="month-switch" role="group" aria-label="Month">
+        ${['2026-09', '2026-10', '2026-11'].map((m) => `<button class="btn-small month-btn" data-month="${m}" aria-pressed="${m === month}">${MONTH_LABEL[m]} 2026</button>`).join('')}
+      </div>
     </div>
     <div class="ready-card">
       <p class="label">Ready to assign</p>
@@ -109,9 +122,9 @@ export function html() {
     </div>
   </section>
 
-  <section class="kpis" aria-label="November in brief">
+  <section class="kpis" aria-label="${monthLabel} in brief">
     <div class="kpi"><p class="label">Income</p><p class="kpi-value">${money(income)}</p><p class="muted">Salary $5,200 + freelance $1,200</p></div>
-    <div class="kpi"><p class="label">Spent in November</p><p class="kpi-value">${money(spent)}</p><p class="muted">22 purchases, 9 envelopes</p></div>
+    <div class="kpi"><p class="label">Spent in ${monthLabel}</p><p class="kpi-value">${money(spent)}</p><p class="muted">${monthTxs.length} purchases, ${monthEnvelopes} envelopes</p></div>
     <div class="kpi"><p class="label">Left in envelopes</p><p class="kpi-value">${money(left)}</p><p class="muted">${leftSub}</p></div>
     <div class="kpi"><p class="label">Set aside for future</p><p class="kpi-value">${pct(futureAssigned, income)}</p><p class="muted">${money(futureAssigned)} to savings &amp; debt</p></div>
   </section>
@@ -137,7 +150,7 @@ export function html() {
       <section class="card">
         <div class="card-head"><h2>Income vs day-to-day spending</h2><span class="tag">Sep – Nov</span></div>
         ${trendChart(months)}
-        <p class="muted chart-note"><span class="swatch" style="background:#0f766e"></span> Income &nbsp; <span class="swatch" style="background:#d8cfc0"></span> Spending — steady near $4,000 a month while income holds at $6,400. Hover or tap a month for the exact figures.</p>
+        <p class="muted chart-note"><span class="swatch" style="background:#0f766e"></span> Income &nbsp; <span class="swatch" style="background:#d8cfc0"></span> Spending — income holds at $6,400 while spending stays near $4,000 a month.</p>
       </section>
 
       <section class="card moves">
@@ -148,7 +161,7 @@ export function html() {
 
     <div class="col">
       <section class="card">
-        <div class="card-head"><h2>Envelopes — November</h2><a href="#/ledger">Ledger →</a></div>
+        <div class="card-head"><h2>Envelopes — ${monthLabel}</h2><a href="#/ledger">Ledger →</a></div>
         <p class="muted card-sub">Tap a budget figure to change it; Ready to Assign updates at once.</p>
         <table class="envelopes">
           <thead><tr><th>Envelope</th><th class="num">Budget</th><th class="num">Spent</th><th>Used</th><th class="num">Left</th></tr></thead>
@@ -166,6 +179,14 @@ export function html() {
 }
 
 export function bind(root) {
+  // Month switcher: re-render the desk on the chosen month. A no-op store
+  // update is the re-render trigger — the month itself is view-local.
+  root.querySelectorAll('.month-btn').forEach((button) => {
+    button.addEventListener('click', () => {
+      viewMonth = button.dataset.month;
+      update(() => {});
+    });
+  });
   root.querySelectorAll('.budget-input').forEach((input) => {
     input.addEventListener('change', () => {
       const id = input.dataset.envelope;

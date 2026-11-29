@@ -11,6 +11,12 @@
 <body>
 <header class="site-header">
   <a class="brand" href="#/">Alabaster <span>— The Household Ledger</span></a>
+  <button id="util-menu-btn" class="btn-ghost util-menu-btn" type="button" aria-expanded="false" aria-controls="util-menu" aria-label="Tools menu">☰</button>
+  <div id="util-menu" class="util-menu" hidden>
+    <button id="export-json-m" class="util-item" type="button">Export JSON</button>
+    <label class="util-item import-label">Import JSON<input id="import-json-m" type="file" accept="application/json,.json" hidden></label>
+    <button id="reset-demo-m" class="util-item" type="button">Reset demo</button>
+  </div>
   <nav class="site-nav" aria-label="Sections">
     <a href="#/">Command Desk</a>
     <a href="#/ledger">Ledger</a>

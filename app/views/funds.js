@@ -76,7 +76,7 @@ export function html() {
 
     <section class="card">
       <div class="card-head"><h2>Balance over time</h2></div>
-      ${payoffChart(curve)}
+      ${payoffChart(curve, `Save ${money(saving)} · Debt-free mo ${Math.min(snow.months, aval.months)}`)}
       <p class="muted chart-note"><span class="swatch" style="background:#b45309"></span> Snowball &nbsp; <span class="swatch" style="background:#0f766e"></span> Avalanche — both with ${money(extra)} extra a month. Hover or tap the curve to compare both plans month by month.</p>
       <p class="muted">With minimums only, the same debts take ${minOnly.months} months and cost ${money(minOnly.interest)} in interest. The extra ${money(extra)} a month is the difference between ${minOnly.months} months and ${Math.min(snow.months, aval.months)}.</p>
     </section>

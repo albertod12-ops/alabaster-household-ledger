@@ -35,6 +35,20 @@ export function html() {
     <td><button class="btn-small" data-bill="${bill.id}">${bill.paid ? 'Mark unpaid' : 'Mark paid'}</button></td>
   </tr>`).join('');
 
+  // December at a glance, week by week: what lands when, and what of it
+  // is still unpaid — the cash-flow shape of the month in one line.
+  const weeks = [
+    { label: 'Week 1 · Dec 1–7', from: 1, to: 7 },
+    { label: 'Week 2 · Dec 8–14', from: 8, to: 14 },
+    { label: 'Week 3 · Dec 15–21', from: 15, to: 21 },
+    { label: 'Week 4 · Dec 22–28', from: 22, to: 28 },
+  ].map((w) => {
+    const inWeek = bills.filter((b) => { const d = Number(b.due.slice(8)); return d >= w.from && d <= w.to; });
+    const due = inWeek.filter((b) => !b.paid).reduce((s, b) => s + b.amount, 0);
+    const all = inWeek.reduce((s, b) => s + b.amount, 0);
+    return `<div class="week-cell"><p class="label">${w.label}</p><p class="week-amount">${money(due)}</p><p class="muted">due · ${money(all)} in ${inWeek.length} bill${inWeek.length === 1 ? '' : 's'}</p></div>`;
+  }).join('');
+
   return `
   <section class="page-head">
     <div>
@@ -48,6 +62,8 @@ export function html() {
       <p class="muted">${money(paidTotal)} already paid · ${unpaid.length} of ${bills.length} bills open</p>
     </div>
   </section>
+
+  <section class="card week-strip" aria-label="December week by week">${weeks}</section>
 
   <section class="card">
     <div class="card-head"><h2>December 2026</h2><span class="tag">Due dates on the grid</span></div>

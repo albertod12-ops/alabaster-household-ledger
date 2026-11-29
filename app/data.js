@@ -136,4 +136,6 @@ export const DEBTS = [
 ];
 
 // Stress-test defaults: a 20% pay cut, 8% dearer shopping, a $1,500 repair.
-export const STRESS_DEFAULTS = { incomeShock: 0.2, inflation: 0.08, oneOff: 1500 };
+// rentUp (extra fixed monthly cost) and scenario (active 1-click scenario
+// id, or null) start at zero / none.
+export const STRESS_DEFAULTS = { incomeShock: 0.2, inflation: 0.08, oneOff: 1500, rentUp: 0, scenario: null };

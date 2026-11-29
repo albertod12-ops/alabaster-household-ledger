@@ -27,6 +27,23 @@ check('November groceries', nov.groceries, 748.05);
 check('November housing', nov.housing, 1850);
 check('November utilities', nov.utilities, 262.5);
 check('November transport', nov.transport, 278.4);
+const oct = spentByEnvelope('2026-10');
+check('October groceries', oct.groceries, 706.2);
+check('October housing', oct.housing, 1850);
+check('October transport', oct.transport, 243.1);
+check('October dining', oct.dining, 138.75);
+const sep = spentByEnvelope('2026-09');
+check('September groceries', sep.groceries, 578.65);
+check('September utilities', sep.utilities, 274.8);
+check('September transport', sep.transport, 241.3);
+check('September dining', sep.dining, 96.4);
+check('September housing', sep.housing, 1850);
+// Left in envelopes per month: assigned minus that month's spending, minus
+// the $1,400 future allocation — the number the Command Desk KPI shows.
+check('November left in envelopes', assignedTotal(ENVELOPES) - spentTotal('2026-11') - 1400, 264.8);
+check('October left in envelopes', assignedTotal(ENVELOPES) - spentTotal('2026-10') - 1400, 346.75);
+check('September left in envelopes', assignedTotal(ENVELOPES) - spentTotal('2026-09') - 1400, 473.1);
+check('average monthly spending', Math.round(monthlyTotals().reduce((s, m) => s + m.spent, 0) / 3 * 100) / 100, 4098.45);
 const months = monthlyTotals();
 check('three months of data', months.length, 3);
 check('December bills total', billsTotal(BILLS), 2614);
@@ -54,6 +71,30 @@ console.log(`ok   stress default: income $${stress.income.toFixed(0)}, spending 
 if (!(stress.months > 0 && stress.months < 12)) failures.push('default stress runway must be a finite number of months');
 const calm = stressRunway({ incomeShock: 0, inflation: 0, oneOff: 0 });
 if (calm.verdict !== 'growing') failures.push('no shock must leave the fund growing');
+
+// 1-click scenarios (the Stress Test buttons set these exact values).
+const freelance = stressRunway({ incomeShock: 1200 / 6400, inflation: 0.05, oneOff: 500, rentUp: 0 });
+console.log(`ok   scenario freelance loss: net $${freelance.net.toFixed(0)}, runway ${freelance.months.toFixed(1)} months`);
+if (!(Math.abs(freelance.months - 8.9) < 0.05)) failures.push('freelance scenario runway must be 8.9 months');
+if (!(freelance.net < 0)) failures.push('freelance scenario must leave a monthly shortfall');
+const rent = stressRunway({ incomeShock: 0, inflation: 0.05, oneOff: 1000, rentUp: 250 });
+console.log(`ok   scenario rent rise: net $${rent.net.toFixed(0)}, verdict ${rent.verdict}`);
+if (!(rent.verdict === 'growing')) failures.push('rent scenario must still leave the fund growing (net +$67)');
+if (!(Math.abs(rent.net - 67) < 0.005)) failures.push('rent scenario net must be +$67');
+const emergency = stressRunway({ incomeShock: 0.2, inflation: 0.08, oneOff: 3000 });
+console.log(`ok   scenario emergency: net $${emergency.net.toFixed(0)}, runway ${emergency.months.toFixed(1)} months`);
+if (!(Math.abs(emergency.months - 4.9) < 0.05)) failures.push('emergency scenario runway must be 4.9 months');
+if (!(emergency.verdict === 'tight')) failures.push('emergency scenario verdict must be tight');
+// Cutting dining + fun ($380/mo) must buy runway in the planning case.
+const cutEnvs = ENVELOPES.map((e) => (e.id === 'dining' || e.id === 'fun' ? { ...e, budget: 0 } : e));
+const cut = stressRunway({ incomeShock: 0.2, inflation: 0.08, oneOff: 1500 }, cutEnvs);
+if (!(cut.months > stress.months)) failures.push('cutting dining + fun must lengthen the runway');
+console.log(`ok   planning case with dining+fun cut: runway ${cut.months.toFixed(1)} months (base ${stress.months.toFixed(1)})`);
+// Pausing the extra debt payment must cost months and interest.
+const paid = payoffPlan('avalanche', 400);
+const paused = payoffPlan('avalanche', 0);
+if (!(paused.months === 59 && Math.abs(paused.interest - 5141.8) < 0.005)) failures.push('paused avalanche must be 59 months / $5,141.80');
+if (!(paid.months === 16 && Math.abs(paid.interest - 1173.52) < 0.005)) failures.push('avalanche with $400 extra must be 16 months / $1,173.52');
 
 if (failures.length) {
   console.error(`\nseedCheck FAILED: ${failures.join('; ')}`);

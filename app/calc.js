@@ -146,7 +146,9 @@ export function payoffCurve(extraPerMonth, debts = DEBTS) {
 
 // Stress test. planned = needs+wants assigned; savings = future assigned.
 // A shortfall month burns the emergency fund; a surplus month grows it.
-export function stressRunway({ incomeShock, inflation, oneOff }, envelopes = ENVELOPES) {
+// rentUp is an extra fixed monthly cost (e.g. a rent rise) on top of the
+// inflation-adjusted plan; oneOff is a single hit to the reserve.
+export function stressRunway({ incomeShock, inflation, oneOff, rentUp = 0 }, envelopes = ENVELOPES) {
   const income = incomeTotal() * (1 - incomeShock);
   const planned = envelopes
     .filter((e) => e.group !== 'future')
@@ -154,7 +156,7 @@ export function stressRunway({ incomeShock, inflation, oneOff }, envelopes = ENV
   const future = envelopes
     .filter((e) => e.group === 'future')
     .reduce((sum, e) => sum + e.budget, 0);
-  const spending = planned * (1 + inflation);
+  const spending = planned * (1 + inflation) + rentUp;
   const net = income - spending - future;
   const emergency = FUNDS.find((f) => f.id === 'emergency');
   const reserve = emergency.saved - oneOff;

@@ -27,6 +27,11 @@ export function loadState() {
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed.txs) || !Array.isArray(parsed.envelopes)) return seedState();
     if (!Array.isArray(parsed.appliedMoves)) parsed.appliedMoves = [];
+    // Old exports predate the stress fields: fill them from the defaults
+    // so the Stress Test never reads an undefined shock or scenario.
+    parsed.stress = { ...STRESS_DEFAULTS, ...(parsed.stress || {}) };
+    if (typeof parsed.stress.rentUp !== 'number') parsed.stress.rentUp = 0;
+    if (typeof parsed.extraDebt !== 'number') parsed.extraDebt = 400;
     return parsed;
   } catch {
     return seedState();
@@ -74,6 +79,9 @@ export function importJson(text) {
     throw new Error('That file is not an Alabaster budget.');
   }
   if (!Array.isArray(parsed.appliedMoves)) parsed.appliedMoves = [];
+  parsed.stress = { ...STRESS_DEFAULTS, ...(parsed.stress || {}) };
+  if (typeof parsed.stress.rentUp !== 'number') parsed.stress.rentUp = 0;
+  if (typeof parsed.extraDebt !== 'number') parsed.extraDebt = 400;
   state = parsed;
   saveState();
   render();

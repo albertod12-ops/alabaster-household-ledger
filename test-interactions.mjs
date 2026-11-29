@@ -141,6 +141,42 @@ text = await bodyText();
 note(text.includes('$540'), 'reset demo restores $540 Ready to Assign');
 note(await evaluate(`document.querySelector('[data-envelope="groceries"]').value`) === '720', 'reset demo restores Groceries budget 720');
 
+// Round 2, item 1: Month Switcher — October, then September, then back.
+await evaluate(`(() => { [...document.querySelectorAll('.month-btn')].find(b => b.dataset.month === '2026-10').click(); return true; })()`);
+await sleep(500);
+text = await bodyText();
+note(text.includes('SPENT IN OCTOBER') && text.includes('$4,113.25'), 'month switcher: October shows $4,113.25 spent');
+note(text.includes('22 purchases'), 'month switcher: October shows 22 purchases');
+note(text.includes('$346.75'), 'month switcher: October "Left in envelopes" is $346.75');
+note(text.includes('Envelopes — October'), 'month switcher: envelope table heading follows the month');
+note(await evaluate(`document.querySelector('.month-btn[data-month="2026-10"]').getAttribute('aria-pressed')`) === 'true', 'month switcher: October button is pressed');
+await evaluate(`(() => { [...document.querySelectorAll('.month-btn')].find(b => b.dataset.month === '2026-09').click(); return true; })()`);
+await sleep(500);
+text = await bodyText();
+note(text.includes('SPENT IN SEPTEMBER') && text.includes('$3,986.90'), 'month switcher: September shows $3,986.90 spent');
+note(text.includes('19 purchases'), 'month switcher: September shows 19 purchases');
+note(text.includes('$473.10'), 'month switcher: September "Left in envelopes" is $473.10');
+await evaluate(`(() => { [...document.querySelectorAll('.month-btn')].find(b => b.dataset.month === '2026-11').click(); return true; })()`);
+await sleep(500);
+text = await bodyText();
+note(text.includes('SPENT IN NOVEMBER') && text.includes('$4,195.20'), 'month switcher: back to November $4,195.20');
+
+// Round 2, item 3: static chart labels — every value printed on the chart.
+const trendTexts = await evaluate(`[...document.querySelectorAll('.trend-month text')].map(t => t.textContent).join(' | ')`);
+note(trendTexts.includes('$6,400'), `trend chart: income value "$6,400" printed above a bar (${trendTexts})`);
+note(trendTexts.includes('$3,987') && trendTexts.includes('$4,113') && trendTexts.includes('$4,195'), 'trend chart: spending value printed above every bar');
+note(text.includes('avg $4,098'), 'trend chart: average-spending reference line labelled "avg $4,098"');
+note(!text.includes('Hover or tap a month'), 'trend chart: passive "Hover or tap" sentence is gone');
+
+// Round 2, item 1: the whole envelope table AND the moves card fit in 800 px.
+const coverFit = await evaluate(`(() => {
+  const envCard = [...document.querySelectorAll('.card')].find(c => c.textContent.includes('Envelopes — November'));
+  const movesCard = document.querySelector('.moves');
+  return { envBottom: envCard.getBoundingClientRect().bottom, movesBottom: movesCard.getBoundingClientRect().bottom, vh: window.innerHeight };
+})()`);
+note(coverFit.envBottom <= 800, `cover fits: envelope table bottom at ${coverFit.envBottom.toFixed(0)} px of 800`, JSON.stringify(coverFit));
+note(coverFit.movesBottom <= 800, `cover fits: moves card bottom at ${coverFit.movesBottom.toFixed(0)} px of 800`, JSON.stringify(coverFit));
+
 // Home interaction (kept): raise Groceries budget 720 -> 800, Ready to Assign must fall $80.
 await evaluate(`(() => { const input = document.querySelector('[data-envelope="groceries"]'); input.value = '800'; input.dispatchEvent(new Event('change', {bubbles:true})); return true; })()`);
 await sleep(400);
@@ -163,6 +199,21 @@ await screenshot('02-ledger.jpg');
 // Item 4: ENVELOPE filter select is sized to its content (chevron near text).
 const catWidth = await evaluate(`document.getElementById('ledger-cat').getBoundingClientRect().width`);
 note(catWidth < 220, `ledger: ENVELOPE select is content-sized (${catWidth.toFixed(0)} px wide)`);
+// Round 2, item 4: delete is an icon now, not red "Delete" text; chips filter.
+note(await evaluate(`!!document.querySelector('[data-delete] svg')`), 'ledger: delete is an SVG icon');
+note(await evaluate(`![...document.querySelectorAll('.ledger button')].some(b => b.textContent.trim() === 'Delete')`), 'ledger: no red "Delete" text on any row');
+const chipCount = await evaluate(`document.querySelectorAll('.chip').length`);
+note(chipCount === 10, `ledger: 10 category chips (All + 9 envelopes) (got ${chipCount})`);
+note(await evaluate(`[...document.querySelectorAll('.chip')].find(c => c.dataset.chip === 'all').textContent.includes('$12,295.35')`), 'ledger: All chip shows the 3-month total $12,295.35');
+await evaluate(`(() => { [...document.querySelectorAll('.chip')].find(c => c.dataset.chip === 'groceries').click(); return true; })()`);
+await sleep(400);
+let chipRows = await evaluate(`document.querySelectorAll('.ledger tbody tr').length`);
+const allGroceries = await evaluate(`[...document.querySelectorAll('.ledger tbody tr')].every(r => r.querySelector('.row-cat').value === 'groceries')`);
+note(chipRows === 17 && allGroceries, `ledger chip: Groceries filter shows 17 rows, all groceries (got ${chipRows})`);
+await evaluate(`(() => { [...document.querySelectorAll('.chip')].find(c => c.dataset.chip === 'all').click(); return true; })()`);
+await sleep(400);
+chipRows = await evaluate(`document.querySelectorAll('.ledger tbody tr').length`);
+note(chipRows === 63, `ledger chip: All restores 63 rows (got ${chipRows})`);
 // Item 4: sort — default is Date newest first; Amount sorts high-to-low, then low-to-high.
 let firstAmount = await evaluate(`document.querySelectorAll('.ledger tbody tr')[0].querySelectorAll('td')[3].textContent`);
 let firstDate = await evaluate(`document.querySelectorAll('.ledger tbody tr')[0].querySelectorAll('td')[0].textContent`);
@@ -237,10 +288,19 @@ for (const needle of ['Nothing due catches you out', 'December 2026', 'STILL TO 
 }
 hasNoJunk(text, 'bills');
 note(await evaluate(`document.querySelectorAll('.calendar .cal-bill').length`) === 7, 'bills: calendar shows all 7 bills on their due dates');
+// Round 2, item 4: weekly strip — 4 weeks, Week 1 holds rent + internet.
+note(await evaluate(`document.querySelectorAll('.week-cell').length`) === 4, 'bills: week strip shows 4 weeks');
+note((await evaluate(`[...document.querySelectorAll('.week-cell')].map(c => c.textContent).join(' | ')`)).includes('Week 1 · Dec 1–7') && text.includes('$1,850 in 1 bill'), 'bills: Week 1 shows $1,850 due (rent alone, Dec 1)');
 await evaluate(`(() => { [...document.querySelectorAll('[data-bill]')].find(b => b.dataset.bill === 'rent').click(); return true; })()`);
 await sleep(400);
 text = await bodyText();
 note(text.includes('$764'), 'bills: marking rent paid drops still-to-pay $2,614 -> $764');
+note(text.includes('WEEK 1 · DEC 1–7') && await evaluate(`[...document.querySelectorAll('.week-cell')][0].textContent.includes('$0')`), 'bills: Week 1 due falls to $0 once rent is paid');
+// Round 2, item 4: Bills sync to the Command Desk — rent no longer "due soon".
+await navigate('#/', 1280, 800);
+text = await bodyText();
+note(!text.includes('Rent of $1,850.00 is due 1 December'), 'bills sync: Command Desk "Due soon" drops rent once it is paid');
+await navigate('#/bills', 1280, 800);
 await evaluate(`(() => { [...document.querySelectorAll('[data-bill]')].find(b => b.dataset.bill === 'rent').click(); return true; })()`);
 await sleep(300);
 await noOverflow('bills desktop');
@@ -254,6 +314,9 @@ for (const needle of ['Save for the known, kill the costly', 'Emergency fund', '
 hasNoJunk(text, 'funds');
 await noOverflow('funds desktop');
 await screenshot('03-funds.jpg');
+// Round 2, item 3: payoff chart callout + Month-0 label, printed on the chart.
+note(text.includes('Save $265.60 · Debt-free mo 16'), 'payoff chart: callout "Save $265.60 · Debt-free mo 16" is on the chart');
+note(text.includes('Month 0 · $8,250 owed'), 'payoff chart: "$8,250 owed" label sits at Month 0');
 // Item 3: payoff chart has a Y axis, month ticks, and a tooltip in the DOM.
 note(text.includes('$8,000') && text.includes('$4,000'), 'payoff chart: Y axis shows $ ticks');
 note(await evaluate(`!!document.getElementById('payoff-tip')`), 'payoff chart: comparison tooltip group present in DOM');
@@ -281,6 +344,34 @@ for (const needle of ['What if the month goes wrong', 'EMERGENCY FUND RUNWAY', '
   note(text.includes(needle), `stress shows "${needle}"`);
 }
 hasNoJunk(text, 'stress');
+// Round 2, item 4: 1-click scenarios — freelance loss: 8.9 months.
+await evaluate(`(() => { [...document.querySelectorAll('[data-scenario]')].find(b => b.dataset.scenario === 'freelance').click(); return true; })()`);
+await sleep(500);
+text = await bodyText();
+note(text.includes('8.9'), 'stress scenario: lose freelance $1,200 gives 8.9 months runway');
+note(text.includes('Scenario: Lose freelance $1,200'), 'stress scenario: impact card names the freelance scenario');
+note(await evaluate(`document.querySelector('[data-scenario="freelance"]').getAttribute('aria-pressed')`) === 'true', 'stress scenario: freelance button is pressed');
+// Round 2, item 4: rent rise — the fund still grows, the $250 shows in the numbers.
+await evaluate(`(() => { [...document.querySelectorAll('[data-scenario]')].find(b => b.dataset.scenario === 'rent').click(); return true; })()`);
+await sleep(500);
+text = await bodyText();
+note(text.includes('12+') && text.includes('months'), 'stress scenario: rent rise leaves the runway at 12+ months (growing)');
+note(text.includes('Rent rise, in spending') && text.includes('$250 / mo'), 'stress scenario: rent rise shows "$250 / mo" in the numbers');
+// Round 2, item 4: sudden $3,000 emergency: 4.9 months, with the debt schedule.
+await evaluate(`(() => { [...document.querySelectorAll('[data-scenario]')].find(b => b.dataset.scenario === 'emergency').click(); return true; })()`);
+await sleep(500);
+text = await bodyText();
+note(text.includes('4.9'), 'stress scenario: $3,000 emergency gives 4.9 months runway');
+note(text.includes('Debt-free, extra $400/mo kept') && text.includes('16 months · $1,173.52 interest'), 'stress scenario: debt schedule with extra $400/mo is 16 months / $1,173.52');
+note(text.includes('Debt-free, extra payment paused') && text.includes('59 months · $5,141.80 interest'), 'stress scenario: pausing the extra payment costs 59 months / $5,141.80');
+const scenChart = await evaluate(`[...document.querySelectorAll('svg text')].map(t => t.textContent).join(' | ')`);
+note(scenChart.includes('No shock') && scenChart.includes('Scenario') && scenChart.includes('Runway'), 'stress scenario: base-vs-scenario comparison chart is drawn with labels');
+// Round 2, item 4: Clear scenario restores the planning case.
+await evaluate(`(() => { [...document.querySelectorAll('[data-scenario]')].find(b => b.dataset.scenario === 'clear').click(); return true; })()`);
+await sleep(500);
+text = await bodyText();
+note(text.includes('6.3'), 'stress scenario: Clear restores the 6.3-month planning case');
+note(text.includes('Runway after cutting dining + fun ($380/mo)') && text.includes('10.1'), 'stress scenario: cutting dining + fun lifts the planning runway to 10.1 months');
 // Max the pay cut: runway must fall.
 await evaluate(`(() => { const s = document.getElementById('shock-income'); s.value = '0.5'; s.dispatchEvent(new Event('input', {bubbles:true})); return true; })()`);
 await sleep(500);
@@ -313,6 +404,43 @@ for (const needle of ['READY TO ASSIGN', '$540', 'Envelopes — November']) {
 hasNoJunk(text, 'phone cover');
 await noOverflow('cover phone');
 await screenshot('04-cover-phone.jpg');
+
+// Round 2, item 2: mobile header is max 2 rows — brand + menu on row 1,
+// the 5 tabs in one thin scrollable row on row 2.
+const headerMetrics = await evaluate(`(() => {
+  const header = document.querySelector('.site-header');
+  const nav = document.querySelector('.site-nav');
+  const brand = document.querySelector('.brand');
+  return {
+    headerH: header.getBoundingClientRect().height,
+    navH: nav.getBoundingClientRect().height,
+    navTop: nav.getBoundingClientRect().top - header.getBoundingClientRect().top,
+    brandBottom: brand.getBoundingClientRect().bottom - header.getBoundingClientRect().top,
+    tabs: [...nav.querySelectorAll('a')].map(a => a.textContent),
+    desktopActionsHidden: getComputedStyle(document.querySelector('.header-actions')).display === 'none',
+    menuBtnVisible: getComputedStyle(document.getElementById('util-menu-btn')).display !== 'none',
+  };
+})()`);
+note(headerMetrics.headerH <= 100, `phone header: 2 rows, ${headerMetrics.headerH.toFixed(0)} px tall`, JSON.stringify(headerMetrics));
+note(headerMetrics.navTop > headerMetrics.brandBottom - 1, 'phone header: nav sits on its own second row below the brand');
+note(headerMetrics.tabs.length === 5, `phone header: 5 tabs in one row (${headerMetrics.tabs.join(', ')})`);
+note(headerMetrics.desktopActionsHidden && headerMetrics.menuBtnVisible, 'phone header: desktop buttons hidden, one utility menu button shown');
+// Round 2, item 2: the utility menu opens and Export JSON really runs from it.
+await evaluate(`(() => { window.__json = null; const orig = URL.createObjectURL.bind(URL); URL.createObjectURL = (b) => { b.text().then(t => { window.__json = t; }); return orig(b); }; document.getElementById('util-menu-btn').click(); return true; })()`);
+await sleep(300);
+note(await evaluate(`!document.getElementById('util-menu').hidden`), 'phone utility menu: opens on tap');
+await evaluate(`(() => { document.getElementById('export-json-m').click(); return true; })()`);
+await sleep(600);
+const mobileExport = await evaluate(`window.__json`);
+note(typeof mobileExport === 'string' && JSON.parse(mobileExport).txs.length === 63, 'phone utility menu: Export JSON downloads 63 transactions');
+note(await evaluate(`document.getElementById('util-menu').hidden`), 'phone utility menu: closes after choosing an action');
+// Round 2, item 2: Reset demo from the mobile menu, with the confirm stubbed.
+await evaluate(`(() => { const input = document.querySelector('[data-envelope="groceries"]'); input.value = '800'; input.dispatchEvent(new Event('change', {bubbles:true})); return true; })()`);
+await sleep(400);
+await evaluate(`(() => { window.confirm = () => true; document.getElementById('util-menu-btn').click(); document.getElementById('reset-demo-m').click(); return true; })()`);
+await sleep(500);
+text = await bodyText();
+note(text.includes('$540'), 'phone utility menu: Reset demo restores $540 Ready to Assign');
 
 // --- Ledger + Funds on phone: no overflow, no junk ---
 await navigate('#/ledger', 390, 844);

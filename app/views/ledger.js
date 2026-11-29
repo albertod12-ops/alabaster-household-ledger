@@ -35,6 +35,16 @@ export function html() {
   const months = [...new Set(state.txs.map((tx) => tx.date.slice(0, 7)))].sort().reverse();
   const label = (id) => (ENVELOPES.find((e) => e.id === id) || { label: id }).label;
 
+  // Quick category chips: one tap filters the table to an envelope, with
+  // its 3-month total printed on the chip — a visual summary, not a menu.
+  const chipTotals = {};
+  for (const tx of state.txs) chipTotals[tx.env] = (chipTotals[tx.env] || 0) + tx.amount;
+  const allTotal = state.txs.reduce((s, tx) => s + tx.amount, 0);
+  const chips = [`<button class="chip${categoryFilter === 'all' ? ' chip-on' : ''}" data-chip="all">All · ${money(allTotal)}</button>`]
+    .concat(ENVELOPES.filter((e) => e.group !== 'future' && chipTotals[e.id]).map((e) =>
+      `<button class="chip${categoryFilter === e.id ? ' chip-on' : ''}" data-chip="${e.id}">${e.label} · ${money(chipTotals[e.id])}</button>`))
+    .join('');
+
   const body = rows.map((tx, i) => {
     const index = state.txs.indexOf(tx);
     return `<tr>
@@ -44,7 +54,7 @@ export function html() {
       </select></td>
       <td>${escapeHtml(tx.note)}</td>
       <td class="num">${money2(tx.amount)}</td>
-      <td><button class="link-btn" data-delete="${index}">Delete</button></td>
+      <td><button class="icon-btn" data-delete="${index}" aria-label="Delete ${escapeHtml(tx.note)}" title="Delete"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg></button></td>
     </tr>`;
   }).join('');
 
@@ -75,6 +85,8 @@ export function html() {
     <span class="filter-total">${rows.length} purchases · ${money(total)}</span>
     <button class="btn-ghost" id="export-csv">Export CSV</button>
   </section>
+
+  <section class="card chip-row" aria-label="Filter by envelope">${chips}</section>
 
   <section class="card">
     <table class="ledger">
@@ -149,6 +161,12 @@ export function bind(root) {
   root.querySelector('#ledger-cat').addEventListener('change', (event) => {
     categoryFilter = event.target.value;
     rerender();
+  });
+  root.querySelectorAll('[data-chip]').forEach((button) => {
+    button.addEventListener('click', () => {
+      categoryFilter = button.dataset.chip;
+      rerender();
+    });
   });
   root.querySelector('#open-add').addEventListener('click', () => {
     root.querySelector('#add-drawer').hidden = false;

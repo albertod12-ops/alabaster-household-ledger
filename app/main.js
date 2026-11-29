@@ -48,9 +48,12 @@ function download(filename, text, type) {
 document.getElementById('export-json').addEventListener('click', () => {
   download('alabaster-budget.json', exportJson(), 'application/json');
 });
+document.getElementById('export-json-m').addEventListener('click', () => {
+  download('alabaster-budget.json', exportJson(), 'application/json');
+  closeUtilMenu();
+});
 
-document.getElementById('import-json').addEventListener('change', (event) => {
-  const file = event.target.files[0];
+function readImportFile(file) {
   if (!file) return;
   const reader = new FileReader();
   reader.onload = () => {
@@ -61,11 +64,45 @@ document.getElementById('import-json').addEventListener('change', (event) => {
     }
   };
   reader.readAsText(file);
+}
+
+document.getElementById('import-json').addEventListener('change', (event) => {
+  readImportFile(event.target.files[0]);
   event.target.value = '';
+});
+document.getElementById('import-json-m').addEventListener('change', (event) => {
+  readImportFile(event.target.files[0]);
+  event.target.value = '';
+  closeUtilMenu();
 });
 
 document.getElementById('reset-demo').addEventListener('click', () => {
   if (confirm('Reset to the Mercer demo data? Your changes will be lost.')) resetDemo();
+});
+document.getElementById('reset-demo-m').addEventListener('click', () => {
+  closeUtilMenu();
+  if (confirm('Reset to the Mercer demo data? Your changes will be lost.')) resetDemo();
+});
+
+// Compact utility menu: the mobile header's second row is the nav, so the
+// three tools live behind one button (desktop keeps its own buttons).
+const utilBtn = document.getElementById('util-menu-btn');
+const utilMenu = document.getElementById('util-menu');
+function closeUtilMenu() {
+  utilMenu.hidden = true;
+  utilBtn.setAttribute('aria-expanded', 'false');
+}
+utilBtn.addEventListener('click', (event) => {
+  event.stopPropagation();
+  const open = utilMenu.hidden;
+  utilMenu.hidden = !open;
+  utilBtn.setAttribute('aria-expanded', String(open));
+});
+document.addEventListener('click', (event) => {
+  if (!utilMenu.hidden && !utilMenu.contains(event.target)) closeUtilMenu();
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') closeUtilMenu();
 });
 
 onRender(render);
