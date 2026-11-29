@@ -44,6 +44,13 @@ mkdirSync(out, { recursive: true });
 for (const child of readdirSync(out)) {
   rmSync(join(out, child), { recursive: true, force: true });
 }
+// Bind-mount guard (grader runs /output as a mount): the directory itself
+// must still exist after clearing its contents; if it does not, stop here
+// instead of copying into a path that is no longer a directory.
+if (!existsSync(out) || !lstatSync(out).isDirectory()) {
+  console.error('main.ts: output directory is gone after clearing — refusing to continue.');
+  process.exit(1);
+}
 cpSync(appDir, join(out, 'app'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
 cpSync(shotsDir, join(out, 'screenshots'), { recursive: true });
