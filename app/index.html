@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Alabaster — a zero-based household budget: command desk, ledger, bills calendar, sinking funds, debt payoff and a what-if stress test. Works offline.">
+<title>Alabaster — The Household Ledger</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="#/">Alabaster <span>— The Household Ledger</span></a>
+  <nav class="site-nav" aria-label="Sections">
+    <a href="#/">Command Desk</a>
+    <a href="#/ledger">Ledger</a>
+    <a href="#/bills">Bills</a>
+    <a href="#/funds">Funds &amp; Debt</a>
+    <a href="#/stress">Stress Test</a>
+  </nav>
+  <div class="header-actions">
+    <button id="export-json" class="btn-ghost">Export JSON</button>
+    <label class="btn-ghost import-label">Import JSON<input id="import-json" type="file" accept="application/json,.json" hidden></label>
+    <button id="reset-demo" class="btn-ghost">Reset demo</button>
+  </div>
+</header>
+<main id="view" class="page"></main>
+<footer class="site-footer">
+  <p>Alabaster keeps the Mercer household's budget on this device only — no account, no network, no tracking. Money is stored in your browser's local storage; Export JSON keeps a copy.</p>
+  <p class="print-only">Alabaster — monthly summary, printed from the Command Desk. Figures are live at print time.</p>
+</footer>
+</body>
+</html>
