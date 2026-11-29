@@ -105,8 +105,31 @@ tr:last-child td { border-bottom: none; }
 .bar { display: block; height: 8px; background: #ece7dd; border-radius: 4px; overflow: hidden; min-width: 70px; }
 .bar > span { display: block; height: 100%; border-radius: 4px; }
 .big-bar { height: 14px; margin: 10px 0 4px; }
-.budget-input { width: 72px; text-align: right; border: 1px solid transparent; background: transparent; border-radius: 4px; padding: 1px 4px; }
-.budget-input:hover, .budget-input:focus { border-color: var(--line); background: #fff; }
+.budget-wrap { display: inline-flex; align-items: center; gap: 2px; border-bottom: 1px dashed #c9c1b2; padding-bottom: 1px; }
+.budget-dollar { color: var(--muted); font-size: 13px; }
+.budget-input { width: 62px; text-align: right; border: 1px solid transparent; background: transparent; border-radius: 4px; padding: 1px 4px; }
+.budget-input:hover, .budget-input:focus { border-color: var(--line); background: #fff; cursor: text; }
+.move-apply { margin-left: 8px; white-space: nowrap; }
+.move-applied { color: var(--muted); }
+.applied-tag { color: var(--emerald); border-color: var(--emerald); }
+.chart-tip-box { pointer-events: none; }
+.trend-month, .payoff-slice { cursor: pointer; }
+.trend-month:focus, .payoff-slice:focus { outline: none; }
+.sort-group { display: flex; gap: 6px; align-items: center; }
+.sort-label { font: 600 11px -apple-system, 'Segoe UI', sans-serif; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+.sort-btn[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+#ledger-cat { min-width: 0; width: auto; max-width: 210px; }
+.toast {
+  position: fixed; right: 16px; bottom: 16px; z-index: 30;
+  background: var(--ink); color: var(--paper); padding: 10px 14px; border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(28, 27, 26, 0.3);
+  font: 600 13px -apple-system, 'Segoe UI', sans-serif;
+}
+.toast-btn {
+  background: var(--emerald); color: #fff; border: none; border-radius: 6px;
+  padding: 4px 10px; cursor: pointer; margin-left: 8px;
+  font: 600 12px -apple-system, 'Segoe UI', sans-serif;
+}
 .bill-line { font-size: 14px; margin-bottom: 4px; }
 .paid-tag { color: var(--emerald); font-weight: 700; }
 .due-tag { color: var(--amber); font-weight: 700; }

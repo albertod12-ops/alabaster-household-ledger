@@ -4,7 +4,7 @@
 import { money, pct } from '../format.js';
 import { getState, update } from '../store.js';
 import { payoffPlan, payoffCurve } from '../calc.js';
-import { payoffChart } from '../charts.js';
+import { payoffChart, bindChartTips } from '../charts.js';
 
 export function html() {
   const state = getState();
@@ -77,7 +77,7 @@ export function html() {
     <section class="card">
       <div class="card-head"><h2>Balance over time</h2></div>
       ${payoffChart(curve)}
-      <p class="muted chart-note"><span class="swatch" style="background:#b45309"></span> Snowball &nbsp; <span class="swatch" style="background:#0f766e"></span> Avalanche — both with ${money(extra)} extra a month.</p>
+      <p class="muted chart-note"><span class="swatch" style="background:#b45309"></span> Snowball &nbsp; <span class="swatch" style="background:#0f766e"></span> Avalanche — both with ${money(extra)} extra a month. Hover or tap the curve to compare both plans month by month.</p>
       <p class="muted">With minimums only, the same debts take ${minOnly.months} months and cost ${money(minOnly.interest)} in interest. The extra ${money(extra)} a month is the difference between ${minOnly.months} months and ${Math.min(snow.months, aval.months)}.</p>
     </section>
   </div>`;
@@ -88,6 +88,11 @@ export function bind(root) {
     const value = Number(event.target.value);
     update((state) => { state.extraDebt = value; });
   });
+  bindChartTips(root, '.payoff-slice', 'payoff-tip', (el) => [
+    `Month ${el.dataset.month}`,
+    `Snowball ${money(Number(el.dataset.snow))}`,
+    `Avalanche ${money(Number(el.dataset.aval))}`,
+  ]);
   root.querySelectorAll('[data-fund]').forEach((button) => {
     button.addEventListener('click', () => {
       const id = button.dataset.fund;

@@ -8,15 +8,24 @@ import { ENVELOPES } from '../data.js';
 let query = '';
 let monthFilter = 'all';
 let categoryFilter = 'all';
+let sortKey = 'date';
+let sortDir = -1; // date newest first is the default
+let lastDeleted = null;
+let toastTimer = null;
 
 function filteredTxs(state) {
   const q = query.trim().toLowerCase();
-  return state.txs
+  const rows = state.txs
     .filter((tx) => (monthFilter === 'all' || tx.date.startsWith(monthFilter)))
     .filter((tx) => (categoryFilter === 'all' || tx.env === categoryFilter))
-    .filter((tx) => !q || tx.note.toLowerCase().includes(q) || tx.env.includes(q))
-    .slice()
-    .sort((a, b) => (a.date < b.date ? 1 : -1));
+    .filter((tx) => !q || tx.note.toLowerCase().includes(q) || tx.env.includes(q));
+  const sorted = rows.slice();
+  if (sortKey === 'date') {
+    sorted.sort((a, b) => sortDir * (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  } else {
+    sorted.sort((a, b) => sortDir * (a.amount - b.amount));
+  }
+  return sorted;
 }
 
 export function html() {
@@ -59,6 +68,10 @@ export function html() {
       <option value="all">All envelopes</option>
       ${ENVELOPES.filter((e) => e.group !== 'future').map((e) => `<option value="${e.id}" ${e.id === categoryFilter ? 'selected' : ''}>${e.label}</option>`).join('')}
     </select></label>
+    <span class="sort-group"><span class="sort-label">Sort</span>
+      <button class="btn-ghost sort-btn" id="sort-date" aria-pressed="${sortKey === 'date'}">${sortKey === 'date' ? (sortDir === -1 ? 'Date ↓' : 'Date ↑') : 'Date'}</button>
+      <button class="btn-ghost sort-btn" id="sort-amount" aria-pressed="${sortKey === 'amount'}">${sortKey === 'amount' ? (sortDir === -1 ? 'Amount ↓' : 'Amount ↑') : 'Amount'}</button>
+    </span>
     <span class="filter-total">${rows.length} purchases · ${money(total)}</span>
     <button class="btn-ghost" id="export-csv">Export CSV</button>
   </section>
@@ -86,6 +99,29 @@ export function html() {
       <p class="muted">Saved on this device only. Nothing leaves the browser.</p>
     </form>
   </div>`;
+}
+
+function showUndoToast(tx) {
+  let toast = document.getElementById('undo-toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'undo-toast';
+    toast.className = 'toast';
+    toast.hidden = true;
+    toast.innerHTML = 'Deleted <span id="undo-note"></span> <button id="undo-btn" class="toast-btn" type="button">Undo</button>';
+    document.body.appendChild(toast);
+    toast.querySelector('#undo-btn').addEventListener('click', () => {
+      if (!lastDeleted) return;
+      const { tx: saved, index } = lastDeleted;
+      lastDeleted = null;
+      toast.hidden = true;
+      update((state) => { state.txs.splice(index, 0, saved); });
+    });
+  }
+  toast.querySelector('#undo-note').textContent = `“${tx.note}”`;
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toast.hidden = true; lastDeleted = null; }, 6000);
 }
 
 export function bind(root) {
@@ -138,10 +174,24 @@ export function bind(root) {
       update((state) => { state.txs[index].env = select.value; });
     });
   });
+  root.querySelector('#sort-date').addEventListener('click', () => {
+    if (sortKey === 'date') sortDir *= -1;
+    else { sortKey = 'date'; sortDir = -1; }
+    rerender();
+  });
+  root.querySelector('#sort-amount').addEventListener('click', () => {
+    if (sortKey === 'amount') sortDir *= -1;
+    else { sortKey = 'amount'; sortDir = -1; }
+    rerender();
+  });
   root.querySelectorAll('[data-delete]').forEach((button) => {
     button.addEventListener('click', () => {
       const index = Number(button.dataset.delete);
+      const tx = getState().txs[index];
+      if (!tx) return;
+      lastDeleted = { tx, index };
       update((state) => { state.txs.splice(index, 1); });
+      showUndoToast(tx);
     });
   });
   root.querySelector('#export-csv').addEventListener('click', () => {

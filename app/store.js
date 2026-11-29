@@ -16,6 +16,7 @@ function seedState() {
     debts: DEBTS.map((debt) => ({ ...debt })),
     extraDebt: 400,
     stress: { ...STRESS_DEFAULTS },
+    appliedMoves: [],
   };
 }
 
@@ -25,6 +26,7 @@ export function loadState() {
     if (!raw) return seedState();
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed.txs) || !Array.isArray(parsed.envelopes)) return seedState();
+    if (!Array.isArray(parsed.appliedMoves)) parsed.appliedMoves = [];
     return parsed;
   } catch {
     return seedState();
@@ -71,6 +73,7 @@ export function importJson(text) {
   if (!Array.isArray(parsed.txs) || !Array.isArray(parsed.envelopes)) {
     throw new Error('That file is not an Alabaster budget.');
   }
+  if (!Array.isArray(parsed.appliedMoves)) parsed.appliedMoves = [];
   state = parsed;
   saveState();
   render();

@@ -3,9 +3,13 @@
 import { money, pct } from '../format.js';
 import { incomeTotal, assignedTotal, spentByEnvelope, spentTotal, monthlyTotals, groupTotals, payoffPlan, unpaidBills } from '../calc.js';
 import { getState, update } from '../store.js';
-import { trendChart, gaugeBar } from '../charts.js';
+import { trendChart, gaugeBar, bindChartTips } from '../charts.js';
 
 const GROUP_COLOR = { needs: '#1c1b1a', wants: '#b45309', future: '#0f766e' };
+
+function round2(n) {
+  return Math.round(n * 100) / 100;
+}
 
 export function html() {
   const state = getState();
@@ -23,6 +27,18 @@ export function html() {
   const snow = payoffPlan('snowball', state.extraDebt, state.debts);
   const aval = payoffPlan('avalanche', state.extraDebt, state.debts);
   const over = state.envelopes.filter((e) => e.group !== 'future' && spentEnv[e.id] > e.budget);
+  const applied = state.appliedMoves || [];
+
+  // The subtitle is honest about the Ready to Assign balance: "every
+  // dollar assigned" is only true when it really is $0.
+  const lede = ready === 0
+    ? `A zero-based plan for a family of four: ${money(income)} in, every dollar assigned, nothing left to drift.`
+    : ready > 0
+      ? `A zero-based plan for a family of four: ${money(income)} in, ${money(ready)} still to assign — every dollar gets a job before the month ends.`
+      : `A zero-based plan for a family of four: ${money(income)} in, over-assigned by ${money(-ready)} — pull ${money(-ready)} back from an envelope.`;
+  const leftSub = ready === 0
+    ? `Future already has its ${money(futureAssigned)} — nothing left unassigned.`
+    : `Future already has its ${money(futureAssigned)} · ${money(ready)} still to assign`;
 
   const envelopeRows = state.envelopes.map((env) => {
     const isFuture = env.group === 'future';
@@ -32,27 +48,59 @@ export function html() {
     const barColor = overBy > 0 ? '#b91c1c' : env.group === 'future' ? '#0f766e' : '#1c1b1a';
     return `<tr>
       <td>${env.label}</td>
-      <td class="num"><input class="budget-input" type="number" min="0" step="10" value="${env.budget}" data-envelope="${env.id}" aria-label="${env.label} budget"></td>
+      <td class="num"><span class="budget-wrap" title="Tap to edit this budget"><span class="budget-dollar">$</span><input class="budget-input" type="number" min="0" step="10" value="${env.budget}" data-envelope="${env.id}" aria-label="${env.label} budget"></span></td>
       <td class="num">${money(used)}</td>
       <td><span class="bar"><span style="width:${share.toFixed(0)}%;background:${barColor}"></span></span></td>
-      <td class="num ${overBy > 0 ? 'over' : 'left'}">${overBy > 0 ? '+' + money(overBy) : money(env.budget - used) + ' left'}</td>
+      <td class="num ${overBy > 0 ? 'over' : 'left'}">${overBy > 0 ? money(overBy) + ' over' : money(env.budget - used) + ' left'}</td>
     </tr>`;
   }).join('');
 
-  const moves = [
-    over.length
-      ? `Groceries ran ${money(over.find((e) => e.id === 'groceries') ? spentEnv.groceries - 720 : 0)} over — move it from Dining, which still has ${money(240 - (spentEnv.dining || 0))} left.`
-      : 'Every envelope is inside its budget with four days of November left.',
-    `Rent of ${money(1850)} is due 1 December — ${money(left + ready)} is on hand after November spending.`,
-    `Avalanche beats snowball by ${money(snow.interest - aval.interest)} of interest on the two debts — see the simulator.`,
-  ];
+  // --- Three moves this week: each one is a real, 1-click action. ---
+  // Applied moves are remembered in the store and shown as done; live
+  // moves are recomputed from the current state, so an applied move never
+  // comes back and a new overspend gets its own Apply button.
+  const appliedItems = applied.slice(-3).map((a) => `<li class="move-applied">✓ ${a.note} <span class="tag applied-tag">Applied</span></li>`).join('');
+  const liveMoves = [];
+  const firstOver = over[0];
+  if (firstOver) {
+    const overBy = round2(spentEnv[firstOver.id] - firstOver.budget);
+    const donors = state.envelopes
+      .filter((e) => e.group === 'wants' && e.id !== firstOver.id)
+      .map((e) => ({ env: e, left: round2(e.budget - (spentEnv[e.id] || 0)) }))
+      .sort((a, b) => b.left - a.left);
+    const donor = donors[0];
+    const already = applied.some((a) => a.id === 'cover-over' && a.target === firstOver.id);
+    if (donor && donor.left > 0 && !already) {
+      const amount = Math.min(overBy, donor.left);
+      liveMoves.push({
+        id: 'cover-over',
+        text: `${firstOver.label} ran ${money(overBy)} over — move it from ${donor.env.label}, which still has ${money(donor.left)} left.`,
+        amount, target: firstOver.id, donor: donor.env.id,
+      });
+    }
+  }
+  const rentBill = state.bills.find((b) => b.id === 'rent');
+  if (rentBill && !rentBill.paid && !applied.some((a) => a.id === 'pay-rent')) {
+    liveMoves.push({
+      id: 'pay-rent',
+      text: `Rent of ${money(1850)} is due 1 December — ${money(left + ready)} is on hand after November spending.`,
+    });
+  }
+  if (state.extraDebt < 500 && !applied.some((a) => a.id === 'avalanche-extra')) {
+    liveMoves.push({
+      id: 'avalanche-extra',
+      text: `Avalanche beats snowball by ${money(snow.interest - aval.interest)} of interest on the two debts — raise the extra payment to $500 a month to widen the lead.`,
+    });
+  }
+  const liveItems = liveMoves.map((m) => `<li>${m.text} <button class="btn-small move-apply" data-move="${m.id}"${m.target ? ` data-target="${m.target}"` : ''}${m.donor ? ` data-donor="${m.donor}"` : ''}${m.amount !== undefined ? ` data-amount="${m.amount}"` : ''}>Apply</button></li>`).join('');
+  const movesList = appliedItems + liveItems || '<li>Every envelope is inside its budget with four days of November left.</li>';
 
   return `
   <section class="page-head">
     <div>
       <p class="eyebrow">November 2026 · The Mercer Household</p>
       <h1>Every dollar has a job.</h1>
-      <p class="lede">A zero-based plan for a family of four: $6,400 in, every dollar assigned, nothing left to drift.</p>
+      <p class="lede">${lede}</p>
     </div>
     <div class="ready-card">
       <p class="label">Ready to assign</p>
@@ -64,7 +112,7 @@ export function html() {
   <section class="kpis" aria-label="November in brief">
     <div class="kpi"><p class="label">Income</p><p class="kpi-value">${money(income)}</p><p class="muted">Salary $5,200 + freelance $1,200</p></div>
     <div class="kpi"><p class="label">Spent in November</p><p class="kpi-value">${money(spent)}</p><p class="muted">22 purchases, 9 envelopes</p></div>
-    <div class="kpi"><p class="label">Left in envelopes</p><p class="kpi-value">${money(left)}</p><p class="muted">Plus ${money(ready)} unassigned</p></div>
+    <div class="kpi"><p class="label">Left in envelopes</p><p class="kpi-value">${money(left)}</p><p class="muted">${leftSub}</p></div>
     <div class="kpi"><p class="label">Set aside for future</p><p class="kpi-value">${pct(futureAssigned, income)}</p><p class="muted">${money(futureAssigned)} to savings &amp; debt</p></div>
   </section>
 
@@ -89,12 +137,12 @@ export function html() {
       <section class="card">
         <div class="card-head"><h2>Income vs day-to-day spending</h2><span class="tag">Sep – Nov</span></div>
         ${trendChart(months)}
-        <p class="muted chart-note"><span class="swatch" style="background:#0f766e"></span> Income &nbsp; <span class="swatch" style="background:#d8cfc0"></span> Spending — steady near $4,000 a month while income holds at $6,400.</p>
+        <p class="muted chart-note"><span class="swatch" style="background:#0f766e"></span> Income &nbsp; <span class="swatch" style="background:#d8cfc0"></span> Spending — steady near $4,000 a month while income holds at $6,400. Hover or tap a month for the exact figures.</p>
       </section>
 
       <section class="card moves">
         <div class="card-head"><h2>Three moves this week</h2></div>
-        <ol>${moves.map((m) => `<li>${m}</li>`).join('')}</ol>
+        <ol>${movesList}</ol>
       </section>
     </div>
 
@@ -128,4 +176,39 @@ export function bind(root) {
       });
     });
   });
+  // 1-click moves: each one mutates the store and re-renders, so every
+  // KPI, envelope row and the moves list itself update at once. A move is
+  // recorded in appliedMoves, so it can never fire twice.
+  root.querySelectorAll('[data-move]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const kind = button.dataset.move;
+      update((state) => {
+        if (!Array.isArray(state.appliedMoves)) state.appliedMoves = [];
+        if (kind === 'cover-over') {
+          const target = state.envelopes.find((e) => e.id === button.dataset.target);
+          const donor = state.envelopes.find((e) => e.id === button.dataset.donor);
+          const amount = round2(Number(button.dataset.amount) || 0);
+          if (!target || !donor || amount <= 0) return;
+          if (state.appliedMoves.some((a) => a.id === 'cover-over' && a.target === target.id)) return;
+          target.budget = round2(target.budget + amount);
+          donor.budget = round2(donor.budget - amount);
+          state.appliedMoves.push({ id: 'cover-over', target: target.id, note: `${target.label} covered — ${money(amount)} moved from ${donor.label}.` });
+        } else if (kind === 'pay-rent') {
+          const rent = state.bills.find((b) => b.id === 'rent');
+          if (!rent || rent.paid) return;
+          if (state.appliedMoves.some((a) => a.id === 'pay-rent')) return;
+          rent.paid = true;
+          state.appliedMoves.push({ id: 'pay-rent', note: 'Rent paid early — $1,850.' });
+        } else if (kind === 'avalanche-extra') {
+          if (state.extraDebt >= 500) return;
+          if (state.appliedMoves.some((a) => a.id === 'avalanche-extra')) return;
+          state.extraDebt = 500;
+          state.appliedMoves.push({ id: 'avalanche-extra', note: 'Extra debt payment raised to $500 a month.' });
+        }
+      });
+    });
+  });
+  bindChartTips(root, '.trend-month', 'trend-tip', (el) => [
+    `${el.dataset.month} — ${money(Number(el.dataset.income))} in · ${money(Number(el.dataset.spent))} out`,
+  ]);
 }
